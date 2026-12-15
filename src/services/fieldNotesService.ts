@@ -1,5 +1,6 @@
 import { doc, setDoc, deleteDoc, onSnapshot, collection, getDocs } from "firebase/firestore";
 import { db, isFirebaseConfigured } from "../utils/firebase";
+import { isAdminAuthenticated } from "../utils/auth";
 import { FieldNote } from "../types/fieldNotes";
 
 const STORAGE_KEY = "portfolio_field_notes";
@@ -233,7 +234,7 @@ export const fieldNotesService = {
               const data = docSnap.data() as FieldNote;
               const item = { ...data, id: docSnap.id || data.id };
               if (isPlaceholderNote(item)) {
-                if (!deletedDocIds.has(docSnap.id)) {
+                if (!deletedDocIds.has(docSnap.id) && isAdminAuthenticated()) {
                   deletedDocIds.add(docSnap.id);
                   deleteDoc(doc(db, COLLECTION_NAME, docSnap.id)).catch(() => {});
                 }

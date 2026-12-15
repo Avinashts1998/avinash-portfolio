@@ -1,5 +1,6 @@
 import { defaultProjectDesigningFolders } from "../services/projectDesigningService";
 import { isFirebaseConfigured, db } from "./firebase";
+import { isAdminAuthenticated } from "./auth";
 import { collection, onSnapshot, doc, getDocs, writeBatch, setDoc, deleteDoc } from "firebase/firestore";
 
 export const STORAGE_KEYS = {
@@ -436,19 +437,27 @@ function sanitizeForFirestore(obj: any): any {
   return clean;
 }
 
-// Helper to fully sync local data state to Firebase (handles additions, updates, and deletions)
-async function syncCollectionToFirebase(collectionName: string, items: any[]) {
-  if (!isFirebaseConfigured || !db) return;
+// Read the ids currently cached locally for a collection (before it is overwritten).
+function readLocalIds(storageKey: string): string[] {
   try {
-    const collRef = collection(db, collectionName);
-    const snapshot = await getDocs(collRef);
-    const existingIds = snapshot.docs.map(d => d.id);
-    const newIds = new Set(items.map(item => item && item.id).filter(Boolean));
+    const parsed = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    return Array.isArray(parsed) ? parsed.map((item: any) => item && item.id).filter(Boolean).map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+// Sync local edits to Firebase: upsert every item, and delete only the ids this
+// browser itself removed (previousIds minus new ids). Documents created elsewhere
+// (another tab or device) are never deleted just because this tab hasn't seen them.
+async function syncCollectionToFirebase(collectionName: string, items: any[], previousIds: string[] = []) {
+  if (!isFirebaseConfigured || !db || !isAdminAuthenticated()) return;
+  try {
+    const newIds = new Set(items.map(item => item && item.id).filter(Boolean).map(String));
 
     const batch = writeBatch(db);
 
-    // Delete elements that are no longer present
-    for (const id of existingIds) {
+    for (const id of previousIds) {
       if (!newIds.has(id)) {
         batch.delete(doc(db, collectionName, id));
       }
@@ -521,8 +530,8 @@ function setupFirebaseListeners() {
         snapshot.forEach((docSnap) => {
           const item = { id: docSnap.id, ...docSnap.data() };
           if (name === "blogs" && isPlaceholderBlog(item)) {
-            // Delete placeholder document from Firebase
-            deleteDoc(doc(db, "blogs", docSnap.id)).catch(() => {});
+            // Only the admin may clean up placeholder documents; visitors just skip them.
+            if (isAdminAuthenticated()) deleteDoc(doc(db, "blogs", docSnap.id)).catch(() => {});
           } else {
             items.push(item);
           }
@@ -671,11 +680,12 @@ export const dataStore = {
   },
 
   saveProjects(projects: Project[]) {
+    const previousIds = readLocalIds(STORAGE_KEYS.PROJECTS);
     localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(projects));
     localStorage.setItem(STORAGE_KEYS.RAW_PROJECTS, JSON.stringify(projects));
     window.dispatchEvent(new Event("portfolio_data_update"));
     if (isFirebaseConfigured && db) {
-      syncCollectionToFirebase("projects", projects);
+      syncCollectionToFirebase("projects", projects, previousIds);
     }
   },
 
@@ -696,11 +706,12 @@ export const dataStore = {
   },
 
   async saveBlogs(blogs: BlogItem[]) {
+    const previousIds = readLocalIds(STORAGE_KEYS.BLOGS);
     localStorage.setItem(STORAGE_KEYS.BLOGS, JSON.stringify(blogs));
     localStorage.setItem(STORAGE_KEYS.RAW_BLOGS, JSON.stringify(blogs));
     window.dispatchEvent(new Event("portfolio_data_update"));
     if (isFirebaseConfigured && db) {
-      await syncCollectionToFirebase("blogs", blogs);
+      await syncCollectionToFirebase("blogs", blogs, previousIds);
     }
   },
 
@@ -737,11 +748,12 @@ export const dataStore = {
   },
 
   saveTestimonials(testimonials: Testimonial[]) {
+    const previousIds = readLocalIds(STORAGE_KEYS.TESTIMONIALS);
     localStorage.setItem(STORAGE_KEYS.TESTIMONIALS, JSON.stringify(testimonials));
     localStorage.setItem(STORAGE_KEYS.RAW_TESTIMONIALS, JSON.stringify(testimonials));
     window.dispatchEvent(new Event("portfolio_data_update"));
     if (isFirebaseConfigured && db) {
-      syncCollectionToFirebase("testimonials", testimonials);
+      syncCollectionToFirebase("testimonials", testimonials, previousIds);
     }
   },
 

@@ -13,7 +13,7 @@ import {
 import { dataStore, Project } from "../utils/dataStore";
 import { sortProjectsByLatest } from "../services/projectService";
 import { getOptimizedImageUrl } from "../utils/imagekit";
-import { isAdminAuthenticated } from "../utils/auth";
+import { isAdminAuthenticated, watchAdminAuth } from "../utils/auth";
 import { goBackSmart } from "../utils/navigationHistory";
 
 export default function AdminArrangeFeaturedProjects() {
@@ -25,6 +25,7 @@ export default function AdminArrangeFeaturedProjects() {
     if (!isAdminAuthenticated()) {
       navigate("/admin-login", { replace: true });
     }
+    return watchAdminAuth(() => navigate("/admin-login", { replace: true }));
   }, [navigate]);
 
   const [featuredSlots, setFeaturedSlots] = useState<Project[]>([]);

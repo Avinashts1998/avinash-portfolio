@@ -2,9 +2,9 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ArrowLeft, ShieldAlert, CheckCircle2 } from "lucide-react";
 import { motion } from "motion/react";
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "../utils/firebase";
-import { setAdminSession, isAdminAuthenticated } from "../utils/auth";
+import { setAdminSession, isAdminAuthenticated, ADMIN_EMAIL } from "../utils/auth";
 import { goBackSmart } from "../utils/navigationHistory";
 
 export default function AdminLogin() {
@@ -18,9 +18,12 @@ export default function AdminLogin() {
 
   // If already authenticated via session storage, directly go to admin dashboard
   useEffect(() => {
-    if (isAdminAuthenticated()) {
-      navigate("/admin", { replace: true });
-    }
+    const check = () => {
+      if (isAdminAuthenticated()) navigate("/admin", { replace: true });
+    };
+    check();
+    window.addEventListener("portfolio_admin_auth_changed", check);
+    return () => window.removeEventListener("portfolio_admin_auth_changed", check);
   }, [navigate]);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -30,41 +33,23 @@ export default function AdminLogin() {
 
     const emailInput = username.trim();
 
-    const adminEmail = ((import.meta as any)?.env?.VITE_ADMIN_EMAIL || "avinashts1122@gmail.com").toLowerCase().trim();
-    const adminPassword = (import.meta as any)?.env?.VITE_ADMIN_PASSWORD || "Avinash@1234";
-
     if (isFirebaseConfigured && auth) {
       try {
-        // Attempt Firebase Authentication
+        // Firebase Authentication is the only way to sign in as admin.
         const userCred = await signInWithEmailAndPassword(auth, emailInput, password);
+        const signedInEmail = (userCred.user.email || "").toLowerCase().trim();
+        if (signedInEmail !== ADMIN_EMAIL) {
+          await signOut(auth).catch(() => {});
+          setError("This account does not have admin access.");
+          setIsLoading(false);
+          return;
+        }
         setAdminSession(userCred.user.email || emailInput);
         setIsLoading(false);
         navigate("/admin");
         return;
       } catch (fbError: any) {
         console.warn("Firebase Auth error:", fbError.code, fbError.message);
-
-        // If user not found and logging in with configured credentials, automatically create the user account in Firebase Auth
-        if (
-          (fbError.code === "auth/user-not-found" || fbError.code === "auth/invalid-credential") &&
-          emailInput.toLowerCase().trim() === adminEmail &&
-          password === adminPassword
-        ) {
-          try {
-            const newCred = await createUserWithEmailAndPassword(auth, emailInput, password);
-            setAdminSession(newCred.user.email || emailInput);
-            setIsLoading(false);
-            navigate("/admin");
-            return;
-          } catch (createErr: any) {
-            console.warn("Firebase user auto-registration attempt failed:", createErr);
-            // Fallback to local admin auth if user creation fails
-            setAdminSession(emailInput);
-            setIsLoading(false);
-            navigate("/admin");
-            return;
-          }
-        }
 
         // Handle specific Firebase error messages
         if (fbError.code === "auth/invalid-credential" || fbError.code === "auth/wrong-password") {
@@ -83,20 +68,9 @@ export default function AdminLogin() {
       }
     }
 
-    // Fallback when Firebase Auth is not configured locally
-    setTimeout(() => {
-      if (
-        emailInput.toLowerCase().trim() === adminEmail &&
-        password === adminPassword
-      ) {
-        setAdminSession(emailInput);
-        setIsLoading(false);
-        navigate("/admin");
-      } else {
-        setError("Invalid email address or password. Please try again.");
-        setIsLoading(false);
-      }
-    }, 600);
+    // No Firebase means no way to verify the admin: never grant a local session.
+    setError("Admin sign-in is unavailable: Firebase Authentication is not configured.");
+    setIsLoading(false);
   };
 
   return (

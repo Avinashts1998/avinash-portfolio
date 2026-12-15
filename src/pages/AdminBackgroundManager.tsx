@@ -23,7 +23,7 @@ import {
 import AboutBackgroundViewer from "../components/about/AboutBackgroundViewer";
 import CreateInsightModal from "../components/admin/CreateInsightModal";
 import { getOptimizedImageUrl } from "../utils/imagekit";
-import { isAdminAuthenticated } from "../utils/auth";
+import { isAdminAuthenticated, watchAdminAuth } from "../utils/auth";
 import { goBackSmart } from "../utils/navigationHistory";
 
 export default function AdminBackgroundManager() {
@@ -34,6 +34,7 @@ export default function AdminBackgroundManager() {
     if (!isAdminAuthenticated()) {
       navigate("/admin-login", { replace: true });
     }
+    return watchAdminAuth(() => navigate("/admin-login", { replace: true }));
   }, [navigate]);
 
   const [config, setConfig] = useState<AboutBackgroundMultiConfig>(() => aboutBackgroundService.getMultiConfig());

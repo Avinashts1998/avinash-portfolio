@@ -1,3 +1,4 @@
+import { adminFetch } from "../utils/auth";
 import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
 import { db, isFirebaseConfigured } from "../utils/firebase";
 
@@ -118,7 +119,7 @@ export const sessionConfigService = {
 
     // 2. Server API fallback
     try {
-      fetch("/api/session-config", {
+      adminFetch("/api/session-config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updated),

@@ -30,7 +30,7 @@ import { getProjectKindColor } from "./Projects";
 import { projectDesigningService } from "../services/projectDesigningService";
 import { signOut } from "firebase/auth";
 import { isFirebaseConfigured, auth } from "../utils/firebase";
-import { isAdminAuthenticated, clearAdminSession } from "../utils/auth";
+import { isAdminAuthenticated, clearAdminSession, watchAdminAuth, adminFetch } from "../utils/auth";
 import CreateProjectModal from "../components/admin/CreateProjectModal";
 import KeyContributionsInput from "../components/admin/KeyContributionsInput";
 import { isMediaVideo } from "../utils/mediaUtils";
@@ -546,7 +546,7 @@ export default function AdminDashboard() {
     let isMounted = true;
     const syncServerBookings = async () => {
       try {
-        const res = await fetch("/api/bookings");
+        const res = await adminFetch("/api/bookings");
         if (res.ok) {
           const serverBookings: MentorshipBooking[] = await res.json();
           if (Array.isArray(serverBookings) && isMounted) {
@@ -774,7 +774,7 @@ export default function AdminDashboard() {
 
         showToast("Session confirmed! Sending confirmation email...", "success");
 
-        const resp = await fetch("/api/bookings/send-confirmation", {
+        const resp = await adminFetch("/api/bookings/send-confirmation", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(targetBooking),
@@ -803,7 +803,7 @@ export default function AdminDashboard() {
     }
 
     try {
-      fetch(`/api/bookings/${id}`, {
+      adminFetch(`/api/bookings/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
@@ -842,7 +842,7 @@ export default function AdminDashboard() {
       // 3. Delete from Firestore session_bookings
       await sessionBookingFirebaseService.deleteBooking(id);
       // 4. Delete from server API
-      fetch(`/api/bookings/${id}`, { method: "DELETE" }).catch(() => {});
+      adminFetch(`/api/bookings/${id}`, { method: "DELETE" }).catch(() => {});
       showToast(`Session booking for "${name}" deleted`);
     } catch (err: any) {
       showToast("Failed to delete session: " + (err?.message || err), "error");
@@ -1914,7 +1914,13 @@ export default function AdminDashboard() {
       }
     });
 
+    const unwatchAuth = watchAdminAuth(() => {
+      setIsAuthenticated(false);
+      navigate("/admin-login", { replace: true });
+    });
+
     return () => {
+      unwatchAuth();
       unsubTestimonials();
       unsubFieldNotes();
       window.removeEventListener("portfolio_data_update", handleDataUpdate);

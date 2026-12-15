@@ -4,6 +4,8 @@
  * and media library listing exclusively through ImageKit.
  */
 
+import { adminFetch } from "./auth";
+
 export const MAX_IMAGEKIT_IMAGE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 const DIRECT_UPLOAD_THRESHOLD_BYTES = 32 * 1024 * 1024; // 32 MB -> signed direct upload
 
@@ -387,7 +389,7 @@ export async function uploadMediaToImageKitDetailed(
 
   // 1. Primary path: Signed direct upload (fast, secure, no 4.5 MB serverless payload limit)
   try {
-    const authRes = await fetch("/api/imagekit/auth", {
+    const authRes = await adminFetch("/api/imagekit/auth", {
       headers: { Accept: "application/json" },
     });
     const authContentType = authRes.headers.get("content-type") || "";
@@ -456,7 +458,7 @@ export async function uploadMediaToImageKitDetailed(
   // 2. Fallback path: Server-side base64 upload via /api/imagekit/upload
   const base64Data = await readBlobAsDataUrl(processedFile);
 
-  const response = await fetch("/api/imagekit/upload", {
+  const response = await adminFetch("/api/imagekit/upload", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({
@@ -559,7 +561,7 @@ export async function deleteMediaFromImageKit(
       ? { url: trimmed }
       : { fileId: trimmed };
 
-    const res = await fetch("/api/imagekit/delete", {
+    const res = await adminFetch("/api/imagekit/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -583,7 +585,7 @@ export const deleteAudioFromImageKit = deleteMediaFromImageKit;
  */
 export async function listImageKitFiles(searchPath?: string): Promise<ImageKitFileItem[]> {
   const query = searchPath ? `?path=${encodeURIComponent(searchPath)}` : "";
-  const res = await fetch(`/api/imagekit/files${query}`, {
+  const res = await adminFetch(`/api/imagekit/files${query}`, {
     headers: { Accept: "application/json" },
   });
   const data = await res.json().catch(() => ({}));

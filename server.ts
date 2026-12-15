@@ -7,6 +7,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import PDFDocument from "pdfkit";
 import nodemailer from "nodemailer";
+import { requireAdmin, isAdminRequest, rateLimit, escapeHtml, isValidEmail, capText, safeHttpsUrl, writeJsonAtomic, readJsonArray } from "./serverSecurity";
 import { findFeederAnswer, generateGroundedResumeAnswer, FEEDER_KNOWLEDGE_CONTEXT, RESUME_KNOWLEDGE_CONTEXT, portfolioQA } from "./src/utils/aiKnowledge";
 
 dotenv.config({ path: ".env.local" });
@@ -259,7 +260,26 @@ async function deleteFromImageKitServer(target: { fileId?: string; url?: string 
 const PORT = 3000;
 const app = express();
 
-app.use(express.json({ limit: "50mb" }));
+// Behind one proxy hop (Cloud Run / Render / etc.) so req.ip is the real client.
+app.set("trust proxy", 1);
+
+// Small JSON bodies everywhere; large bodies only for authenticated admin uploads.
+const largeJson = express.json({ limit: "50mb" });
+const mediumJson = express.json({ limit: "4mb" });
+const smallJson = express.json({ limit: "1mb" });
+const UPLOAD_ROUTES = new Set(["/api/imagekit/upload", "/api/resume/upload"]);
+app.use((req, res, next) => {
+  if (UPLOAD_ROUTES.has(req.path)) {
+    return (req.headers.authorization ? largeJson : mediumJson)(req, res, next);
+  }
+  return smallJson(req, res, next);
+});
+
+const contactLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 5, name: "contact" });
+const subscribeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 5, name: "subscribe" });
+const bookingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 5, name: "booking" });
+const aiLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 30, name: "ai" });
+const publicUploadLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 10, name: "upload" });
 
 // System instructions providing rich context about Avinash's portfolio grounded in his verified resume, skills, and role
 const SYSTEM_INSTRUCTION = `You are "Avinash's AI Portfolio Assistant", an intelligent interactive representative for Avinash Shajan (Avinash TS), a Senior Product Designer & Enterprise UX Specialist with 5+ years of experience in AI-first products, Fintech, SaaS, and Design Systems.
@@ -316,18 +336,27 @@ app.get("/api/health", (req, res) => {
   res.json({
     status: "ok",
     hasApiKey: Boolean(process.env.GEMINI_API_KEY),
-    bookingsCount: getStoredBookings().length,
   });
 });
 
 // Dedicated resume download endpoint with proper binary headers
 app.get(["/assets/resume/:filename", "/public/assets/resume/:filename"], (req, res) => {
-  const filename = req.params.filename;
-  const publicPdf = path.join(process.cwd(), "public", "assets", "resume", filename);
-  const distPdf = path.join(process.cwd(), "dist", "assets", "resume", filename);
-  const filePath = fs.existsSync(publicPdf) ? publicPdf : distPdf;
+  // Only plain PDF file names: no slashes, no "..", nothing outside the resume folder.
+  const filename = path.basename(String(req.params.filename || ""));
+  if (!/^[\w.-]+\.pdf$/i.test(filename) || filename.startsWith(".")) {
+    res.status(404).send("Resume file not found");
+    return;
+  }
+  const resumeDirs = [
+    path.join(process.cwd(), "public", "assets", "resume"),
+    path.join(process.cwd(), "dist", "assets", "resume"),
+  ];
+  const filePath =
+    resumeDirs
+      .map((dir) => path.join(dir, filename))
+      .find((candidate) => resumeDirs.some((dir) => candidate.startsWith(dir + path.sep)) && fs.existsSync(candidate)) || "";
 
-  if (!fs.existsSync(filePath)) {
+  if (!filePath) {
     res.status(404).send("Resume file not found");
     return;
   }
@@ -339,10 +368,11 @@ app.get(["/assets/resume/:filename", "/public/assets/resume/:filename"], (req, r
 });
 
 // Subscribe endpoint with transactional email delivery
-app.post("/api/subscribe", async (req, res) => {
+app.post("/api/subscribe", subscribeLimiter, async (req, res) => {
   try {
-    const { email, source = "coming_soon_page" } = req.body;
-    if (!email || typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const { email } = req.body || {};
+    const source = capText(req.body?.source, 60) || "coming_soon_page";
+    if (!isValidEmail(email)) {
       return res.status(400).json({ success: false, error: "Please enter a valid email address." });
     }
 
@@ -354,13 +384,9 @@ app.post("/api/subscribe", async (req, res) => {
       fs.mkdirSync(dataDir, { recursive: true });
     }
     const subscribersFile = path.join(dataDir, "subscribers.json");
-    let subscribers: any[] = [];
-    try {
-      if (fs.existsSync(subscribersFile)) {
-        subscribers = JSON.parse(fs.readFileSync(subscribersFile, "utf-8"));
-      }
-    } catch {
-      subscribers = [];
+    const subscribers = readJsonArray(subscribersFile);
+    if (!subscribers) {
+      throw new Error("subscribers.json is unreadable; refusing to overwrite it");
     }
 
     const now = new Date().toISOString();
@@ -374,7 +400,7 @@ app.post("/api/subscribe", async (req, res) => {
         status: "subscribed",
       };
       subscribers.unshift(subscriber);
-      fs.writeFileSync(subscribersFile, JSON.stringify(subscribers, null, 2), "utf-8");
+      writeJsonAtomic(subscribersFile, subscribers);
     }
 
     const appUrl = process.env.APP_URL || "https://ais-dev-lxyz5vjxib42qzkdgtqjuf-558501098947.europe-west2.run.app";
@@ -423,7 +449,7 @@ app.post("/api/subscribe", async (req, res) => {
       </div>
     </div>
     <div class="footer">
-      Delivered with care to <strong>${normalizedEmail}</strong>.<br>
+      Delivered with care to <strong>${escapeHtml(normalizedEmail)}</strong>.<br>
       © ${new Date().getFullYear()} Avinash TS. All rights reserved.
     </div>
   </div>
@@ -502,17 +528,17 @@ app.post("/api/subscribe", async (req, res) => {
 });
 
 // Contact Form endpoint: Sends inquiry to Avinash (avinashts1122@gmail.com) and confirmation to sender
-app.post("/api/contact", async (req, res) => {
+app.post("/api/contact", contactLimiter, async (req, res) => {
   try {
-    const rawName = typeof req.body?.name === "string" ? req.body.name.trim() : "";
-    const rawEmail = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
-    const rawPhone = typeof req.body?.phone === "string" ? req.body.phone.trim() : "";
-    const rawMessage = typeof req.body?.message === "string" ? req.body.message.trim() : "";
+    const rawName = capText(req.body?.name, 100);
+    const rawEmail = capText(req.body?.email, 254).toLowerCase();
+    const rawPhone = capText(req.body?.phone, 30).replace(/[^0-9+()\-\s]/g, "");
+    const rawMessage = capText(req.body?.message, 5000);
 
     if (!rawName) {
       return res.status(400).json({ success: false, error: "Please provide your name." });
     }
-    if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+    if (!isValidEmail(rawEmail)) {
       return res.status(400).json({ success: false, error: "Please enter a valid email address." });
     }
     if (!rawMessage) {
@@ -535,13 +561,9 @@ app.post("/api/contact", async (req, res) => {
       fs.mkdirSync(dataDir, { recursive: true });
     }
     const messagesFile = path.join(dataDir, "messages.json");
-    let messages: any[] = [];
-    try {
-      if (fs.existsSync(messagesFile)) {
-        messages = JSON.parse(fs.readFileSync(messagesFile, "utf-8"));
-      }
-    } catch {
-      messages = [];
+    const messages = readJsonArray(messagesFile);
+    if (!messages) {
+      throw new Error("messages.json is unreadable; refusing to overwrite it");
     }
 
     const newInquiry = {
@@ -554,7 +576,7 @@ app.post("/api/contact", async (req, res) => {
       read: false,
     };
     messages.unshift(newInquiry);
-    fs.writeFileSync(messagesFile, JSON.stringify(messages, null, 2), "utf-8");
+    writeJsonAtomic(messagesFile, messages);
 
     // 2. Email destinations & templates
     const avinashEmail = process.env.CONTACT_RECIPIENT_EMAIL || "avinashts1122@gmail.com";
@@ -567,7 +589,7 @@ app.post("/api/contact", async (req, res) => {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>${avinashEmailSubject}</title>
+  <title>${escapeHtml(avinashEmailSubject)}</title>
   <style>
     body { margin: 0; padding: 0; background-color: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
     .wrapper { max-width: 600px; margin: 30px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e4e4e7; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
@@ -587,31 +609,31 @@ app.post("/api/contact", async (req, res) => {
   <div class="wrapper">
     <div class="header">
       <h2>📬 New Message from Portfolio Contact Form</h2>
-      <p>Received on ${formattedDate}</p>
+      <p>Received on ${escapeHtml(formattedDate)}</p>
     </div>
     <div class="body">
       <div class="field">
         <div class="label">Sender Name</div>
-        <div class="value">${trimmedName}</div>
+        <div class="value">${escapeHtml(trimmedName)}</div>
       </div>
       <div class="field">
         <div class="label">Email Address</div>
-        <div class="value"><a href="mailto:${normalizedEmail}" style="color: #2563eb; text-decoration: none;">${normalizedEmail}</a></div>
+        <div class="value"><a href="mailto:${escapeHtml(normalizedEmail)}" style="color: #2563eb; text-decoration: none;">${escapeHtml(normalizedEmail)}</a></div>
       </div>
       ${trimmedPhone ? `
       <div class="field">
         <div class="label">Phone Number</div>
-        <div class="value"><a href="tel:${trimmedPhone}" style="color: #2563eb; text-decoration: none;">${trimmedPhone}</a></div>
+        <div class="value"><a href="tel:${escapeHtml(trimmedPhone)}" style="color: #2563eb; text-decoration: none;">${escapeHtml(trimmedPhone)}</a></div>
       </div>
       ` : ""}
       <div class="label" style="margin-top: 24px;">Message</div>
-      <div class="message-box">${trimmedMessage}</div>
+      <div class="message-box">${escapeHtml(trimmedMessage)}</div>
       <div style="margin-top: 28px;">
-        <a href="mailto:${normalizedEmail}?subject=Re:%20Your%20Inquiry%20to%20Avinash%20TS" class="cta-btn">Reply to ${trimmedName}</a>
+        <a href="mailto:${escapeHtml(normalizedEmail)}?subject=Re:%20Your%20Inquiry%20to%20Avinash%20TS" class="cta-btn">Reply to ${escapeHtml(trimmedName)}</a>
       </div>
     </div>
     <div class="footer">
-      Sent from Avinash Shajan's Portfolio Contact Form &bull; Forwarded to: ${avinashEmail}
+      Sent from Avinash Shajan's Portfolio Contact Form &bull; Forwarded to: ${escapeHtml(avinashEmail)}
     </div>
   </div>
 </body>
@@ -625,7 +647,7 @@ app.post("/api/contact", async (req, res) => {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>${userEmailSubject}</title>
+  <title>${escapeHtml(userEmailSubject)}</title>
   <style>
     body { margin: 0; padding: 0; background-color: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
     .wrapper { max-width: 580px; margin: 30px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e4e4e7; box-shadow: 0 10px 25px rgba(0,0,0,0.04); }
@@ -651,13 +673,13 @@ app.post("/api/contact", async (req, res) => {
       <div class="role">Product Designer & Enterprise UX Specialist</div>
     </div>
     <div class="content">
-      <h1>Thank you for getting in touch, ${trimmedName}!</h1>
+      <h1>Thank you for getting in touch, ${escapeHtml(trimmedName)}!</h1>
       <p>I've received your message and wanted to let you know that it landed safely in my inbox.</p>
       <p>I personally review every inquiry and will get back to you as soon as possible (usually within 24 to 48 hours).</p>
       
       <div class="copy-box">
         <div class="label">A copy of your message:</div>
-        <div class="text">${trimmedMessage}</div>
+        <div class="text">${escapeHtml(trimmedMessage)}</div>
       </div>
 
       <p>In the meantime, feel free to connect or explore my latest updates:</p>
@@ -668,7 +690,7 @@ app.post("/api/contact", async (req, res) => {
       </div>
     </div>
     <div class="footer">
-      Sent to <strong>${normalizedEmail}</strong> &bull; &copy; ${new Date().getFullYear()} Avinash TS. All rights reserved.
+      Sent to <strong>${escapeHtml(normalizedEmail)}</strong> &bull; &copy; ${new Date().getFullYear()} Avinash TS. All rights reserved.
     </div>
   </div>
 </body>
@@ -708,7 +730,7 @@ app.post("/api/contact", async (req, res) => {
             await transporter.sendMail({
               from: `"Portfolio Contact Form" <${smtpUser}>`,
               to: avinashEmail,
-              replyTo: `"${trimmedName}" <${normalizedEmail}>`,
+              replyTo: { name: trimmedName, address: normalizedEmail },
               subject: avinashEmailSubject,
               html: avinashEmailHtml,
               text: `New Portfolio Inquiry from ${trimmedName} (${normalizedEmail}, ${trimmedPhone || "no phone"}):\n\n${trimmedMessage}`,
@@ -755,7 +777,7 @@ app.post("/api/contact", async (req, res) => {
 });
 
 // Admin endpoint to view all contact messages
-app.get("/api/contact/messages", (req, res) => {
+app.get("/api/contact/messages", requireAdmin, (req, res) => {
   const messagesFile = path.join(process.cwd(), "data", "messages.json");
   try {
     if (fs.existsSync(messagesFile)) {
@@ -769,7 +791,7 @@ app.get("/api/contact/messages", (req, res) => {
 });
 
 // Admin endpoint to view subscribers
-app.get("/api/subscribers", (req, res) => {
+app.get("/api/subscribers", requireAdmin, (req, res) => {
   const subscribersFile = path.join(process.cwd(), "data", "subscribers.json");
   try {
     if (fs.existsSync(subscribersFile)) {
@@ -797,11 +819,11 @@ app.get("/api/session-config", (req, res) => {
   res.json({ bookingUrl: "https://adplist.org", openInNewTab: true });
 });
 
-app.post("/api/session-config", (req, res) => {
+app.post("/api/session-config", requireAdmin, (req, res) => {
   try {
-    const { bookingUrl, openInNewTab } = req.body;
+    const { bookingUrl, openInNewTab } = req.body || {};
     const config = {
-      bookingUrl: bookingUrl || "https://adplist.org",
+      bookingUrl: safeHttpsUrl(bookingUrl) || "https://adplist.org",
       openInNewTab: openInNewTab !== false,
       updatedAt: new Date().toISOString(),
     };
@@ -809,7 +831,7 @@ app.post("/api/session-config", (req, res) => {
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true });
     }
-    fs.writeFileSync(sessionConfigFile, JSON.stringify(config, null, 2), "utf-8");
+    writeJsonAtomic(sessionConfigFile, config);
     res.json({ success: true, config });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || "Failed to save session config" });
@@ -822,12 +844,13 @@ app.post("/api/session-config", (req, res) => {
 const bookingsFile = path.join(process.cwd(), "data", "bookings.json");
 
 // Enable CORS so external websites can safely submit bookings to this API
+// Only booking creation (POST /api/bookings) is open to other websites.
 app.use("/api/bookings", (req, res, next) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-api-key");
-  if (req.method === "OPTIONS") {
-    return res.sendStatus(204);
+  if (req.path === "/" && (req.method === "POST" || req.method === "OPTIONS")) {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    if (req.method === "OPTIONS") return res.sendStatus(204);
   }
   next();
 });
@@ -858,27 +881,37 @@ function getStoredBookings(): any[] {
 }
 
 function saveStoredBookings(bookings: any[]) {
-  const dataDir = path.join(process.cwd(), "data");
-  if (!fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
+  // getStoredBookings() returns [] for a corrupt file; never overwrite it with that.
+  if (readJsonArray(bookingsFile) === null) {
+    throw new Error("bookings.json is unreadable; refusing to overwrite it");
   }
-  fs.writeFileSync(bookingsFile, JSON.stringify(bookings, null, 2), "utf-8");
+  writeJsonAtomic(bookingsFile, bookings);
 }
 
 // Get all real bookings
-app.get("/api/bookings", (req, res) => {
+app.get("/api/bookings", requireAdmin, (req, res) => {
   const bookings = getStoredBookings();
   res.json(bookings);
 });
 
 // Create new real booking
-app.post("/api/bookings", (req, res) => {
+app.post("/api/bookings", bookingLimiter, async (req, res) => {
   try {
-    const raw = req.body;
-    const name = raw.fullName || raw.name || raw.full_name;
-    const email = raw.emailAddress || raw.email || raw.email_address;
-    if (!raw || !name || !email) {
-      return res.status(400).json({ success: false, error: "Booking name and email are required" });
+    const raw = req.body || {};
+    const isAdmin = await isAdminRequest(req);
+    const name = capText(raw.fullName || raw.name || raw.full_name, 100);
+    const email = capText(raw.emailAddress || raw.email || raw.email_address, 254);
+    if (!name || !isValidEmail(email)) {
+      return res.status(400).json({ success: false, error: "Booking name and a valid email are required" });
+    }
+    // Visitors can only create new "waiting" bookings; they can't pick an id or a status.
+    if (!isAdmin) {
+      delete raw.id;
+      delete raw.status;
+      delete raw.createdAt;
+      for (const key of Object.keys(raw)) {
+        if (typeof raw[key] === "string") raw[key] = raw[key].slice(0, 2000);
+      }
     }
 
     // Normalize duration
@@ -965,7 +998,7 @@ async function sendSessionConfirmationEmail(booking: {
   const bookingPhone = String(booking.phone || booking.mobileNumber || booking.phoneNumber || booking.contactNumber || "").trim();
   
   // Valid working Google Meet URL
-  const meetLink = (booking.meetLink && booking.meetLink.startsWith("http") && !booking.meetLink.includes("qmv-xtpw-bfk") && !booking.meetLink.includes("avi-nash-uxd")) 
+  const meetLink = (booking.meetLink && safeHttpsUrl(booking.meetLink) && !booking.meetLink.includes("qmv-xtpw-bfk") && !booking.meetLink.includes("avi-nash-uxd")) 
     ? booking.meetLink 
     : (process.env.GOOGLE_MEET_URL || "https://meet.google.com/new");
 
@@ -983,7 +1016,7 @@ async function sendSessionConfirmationEmail(booking: {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${emailSubject}</title>
+  <title>${escapeHtml(emailSubject)}</title>
   <style>
     body { margin: 0; padding: 0; background-color: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
     .wrapper { max-width: 600px; margin: 32px auto; background-color: #ffffff; border-radius: 20px; overflow: hidden; border: 1px solid #e4e4e7; box-shadow: 0 10px 30px rgba(0,0,0,0.04); }
@@ -1018,7 +1051,7 @@ async function sendSessionConfirmationEmail(booking: {
       <div class="status-badge">✓ Session Confirmed</div>
       <h1>Your Mentorship Session is Confirmed! 🎉</h1>
       
-      <p>Hi <strong>${menteeName}</strong>,</p>
+      <p>Hi <strong>${escapeHtml(menteeName)}</strong>,</p>
       
       <p>
         Thank you so much for booking a mentorship session with me! I truly appreciate your initiative, drive to learn, and dedication to refining your craft in product design. 
@@ -1033,24 +1066,24 @@ async function sendSessionConfirmationEmail(booking: {
         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
           <tr>
             <td style="padding: 14px 22px; color: #64748b; font-size: 14px; font-weight: 500; border-top: 1px solid #edf2f7; width: 40%;">Session Topic</td>
-            <td align="right" style="padding: 14px 22px; color: #0f172a; font-size: 14px; font-weight: 700; text-align: right; border-top: 1px solid #edf2f7;">${sessionTitle}</td>
+            <td align="right" style="padding: 14px 22px; color: #0f172a; font-size: 14px; font-weight: 700; text-align: right; border-top: 1px solid #edf2f7;">${escapeHtml(sessionTitle)}</td>
           </tr>
           <tr>
             <td style="padding: 14px 22px; color: #64748b; font-size: 14px; font-weight: 500; border-top: 1px solid #edf2f7; width: 40%;">Scheduled Date</td>
-            <td align="right" style="padding: 14px 22px; color: #0f172a; font-size: 14px; font-weight: 700; text-align: right; border-top: 1px solid #edf2f7;">${sessionDate}</td>
+            <td align="right" style="padding: 14px 22px; color: #0f172a; font-size: 14px; font-weight: 700; text-align: right; border-top: 1px solid #edf2f7;">${escapeHtml(sessionDate)}</td>
           </tr>
           <tr>
             <td style="padding: 14px 22px; color: #64748b; font-size: 14px; font-weight: 500; border-top: 1px solid #edf2f7; width: 40%;">Time &amp; Timezone</td>
-            <td align="right" style="padding: 14px 22px; color: #0f172a; font-size: 14px; font-weight: 700; text-align: right; border-top: 1px solid #edf2f7;">${sessionTime} (${sessionTimezone})</td>
+            <td align="right" style="padding: 14px 22px; color: #0f172a; font-size: 14px; font-weight: 700; text-align: right; border-top: 1px solid #edf2f7;">${escapeHtml(sessionTime)} (${escapeHtml(sessionTimezone)})</td>
           </tr>
           <tr>
             <td style="padding: 14px 22px; color: #64748b; font-size: 14px; font-weight: 500; border-top: 1px solid #edf2f7; width: 40%;">Duration</td>
-            <td align="right" style="padding: 14px 22px; color: #0f172a; font-size: 14px; font-weight: 700; text-align: right; border-top: 1px solid #edf2f7;">${sessionDuration}</td>
+            <td align="right" style="padding: 14px 22px; color: #0f172a; font-size: 14px; font-weight: 700; text-align: right; border-top: 1px solid #edf2f7;">${escapeHtml(sessionDuration)}</td>
           </tr>
           ${bookingPhone ? `
           <tr>
             <td style="padding: 14px 22px; color: #64748b; font-size: 14px; font-weight: 500; border-top: 1px solid #edf2f7; width: 40%;">Contact Number</td>
-            <td align="right" style="padding: 14px 22px; color: #0f172a; font-size: 14px; font-weight: 700; text-align: right; border-top: 1px solid #edf2f7;">${bookingPhone}</td>
+            <td align="right" style="padding: 14px 22px; color: #0f172a; font-size: 14px; font-weight: 700; text-align: right; border-top: 1px solid #edf2f7;">${escapeHtml(bookingPhone)}</td>
           </tr>` : ""}
         </table>
       </div>
@@ -1068,19 +1101,19 @@ async function sendSessionConfirmationEmail(booking: {
             <table align="center" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto;">
               <tr>
                 <td style="padding: 0 6px;">
-                  <a href="${meetLink}" target="_blank" style="display: inline-block; background-color: #2563eb; color: #ffffff !important; text-decoration: none; padding: 13px 28px; border-radius: 999px; font-size: 14px; font-weight: 600; text-align: center; box-shadow: 0 4px 14px rgba(37,99,235,0.3);">
+                  <a href="${escapeHtml(meetLink)}" target="_blank" style="display: inline-block; background-color: #2563eb; color: #ffffff !important; text-decoration: none; padding: 13px 28px; border-radius: 999px; font-size: 14px; font-weight: 600; text-align: center; box-shadow: 0 4px 14px rgba(37,99,235,0.3);">
                     Join Google Meet Room
                   </a>
                 </td>
                 <td style="padding: 0 6px;">
-                  <a href="${calendarUrl}" target="_blank" style="display: inline-block; background-color: #ffffff; color: #1e3a8a !important; text-decoration: none; padding: 13px 22px; border-radius: 999px; font-size: 13px; font-weight: 600; text-align: center; border: 1px solid #bfdbfe; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
+                  <a href="${escapeHtml(calendarUrl)}" target="_blank" style="display: inline-block; background-color: #ffffff; color: #1e3a8a !important; text-decoration: none; padding: 13px 22px; border-radius: 999px; font-size: 13px; font-weight: 600; text-align: center; border: 1px solid #bfdbfe; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
                     📅 Add to Calendar
                   </a>
                 </td>
               </tr>
             </table>
             <div style="font-size: 12px; color: #64748b; word-break: break-all; margin-top: 14px;">
-              Direct Link: <a href="${meetLink}" target="_blank" style="color: #2563eb; text-decoration: underline; font-weight: 600;">${meetLink}</a>
+              Direct Link: <a href="${escapeHtml(meetLink)}" target="_blank" style="color: #2563eb; text-decoration: underline; font-weight: 600;">${escapeHtml(meetLink)}</a>
             </div>
           </td>
         </tr>
@@ -1165,7 +1198,7 @@ async function sendSessionConfirmationEmail(booking: {
     </div>
 
     <div class="footer">
-      This confirmation was sent to <strong>${menteeEmail || "Mentee"}</strong> and <strong>${avinashEmail}</strong>.<br>
+      This confirmation was sent to <strong>${escapeHtml(menteeEmail || "Mentee")}</strong> and <strong>${escapeHtml(avinashEmail)}</strong>.<br>
       © ${new Date().getFullYear()} Avinash Shajan. All rights reserved.
     </div>
   </div>
@@ -1219,7 +1252,7 @@ async function sendSessionConfirmationEmail(booking: {
         await transporter.sendMail({
           from: `"Mentorship Session Manager" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
           to: avinashEmail,
-          replyTo: menteeEmail ? `"${menteeName}" <${menteeEmail}>` : `"Avinash Shajan" <${avinashEmail}>`,
+          replyTo: menteeEmail ? { name: menteeName, address: menteeEmail } : { name: "Avinash Shajan", address: avinashEmail },
           subject: `[Session Confirmed] Mentorship with ${menteeName} (${sessionDate} at ${sessionTime})`,
           html: emailHtml,
         });
@@ -1262,7 +1295,7 @@ async function sendSessionConfirmationEmail(booking: {
 }
 
 // Dedicated endpoint to trigger session confirmation email delivery
-app.post("/api/bookings/send-confirmation", async (req, res) => {
+app.post("/api/bookings/send-confirmation", requireAdmin, async (req, res) => {
   try {
     const raw = req.body;
     if (!raw) {
@@ -1308,11 +1341,11 @@ const handleUpdateBooking = async (req: express.Request, res: express.Response) 
   }
 };
 
-app.put("/api/bookings/:id", handleUpdateBooking);
-app.patch("/api/bookings/:id", handleUpdateBooking);
+app.put("/api/bookings/:id", requireAdmin, handleUpdateBooking);
+app.patch("/api/bookings/:id", requireAdmin, handleUpdateBooking);
 
 // Delete booking
-app.delete("/api/bookings/:id", (req, res) => {
+app.delete("/api/bookings/:id", requireAdmin, (req, res) => {
   try {
     const id = req.params.id;
     const current = getStoredBookings();
@@ -1360,7 +1393,7 @@ app.get("/api/imagekit/config", (_req, res) => {
 });
 
 // Signed authentication parameters for optional direct browser uploads (e.g. very large videos)
-app.get("/api/imagekit/auth", (_req, res) => {
+app.get("/api/imagekit/auth", requireAdmin, (_req, res) => {
   const { privateKey, publicKey, urlEndpoint, configured } = getImageKitConfig();
   if (!configured || !privateKey) {
     res.status(503).json({
@@ -1432,7 +1465,25 @@ const handleImageKitUploadRequest = async (req: express.Request, res: express.Re
   }
 };
 
-app.post("/api/imagekit/upload", handleImageKitUploadRequest);
+// Admin: any upload. Visitors: one small image into the testimonial avatar folder only.
+const PUBLIC_UPLOAD_MAX_BASE64 = Math.ceil(3 * 1024 * 1024 * 1.37);
+const guardImageKitUpload = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (await isAdminRequest(req)) return next();
+  const { file, folder } = req.body || {};
+  const folderOk = typeof folder === "string" && /^\/?home\/testimonial\/[a-z0-9_]{1,60}\/?$/.test(folder);
+  const fileOk =
+    typeof file === "string" &&
+    /^data:image\/(png|jpe?g|webp);base64,/.test(file) &&
+    file.length <= PUBLIC_UPLOAD_MAX_BASE64;
+  if (!folderOk || !fileOk) {
+    res.status(401).json({ error: "UNAUTHORIZED", message: "Admin sign-in required for this upload." });
+    return;
+  }
+  req.body.tags = ["testimonial-avatar"];
+  req.body.useUniqueFileName = true;
+  next();
+};
+app.post("/api/imagekit/upload", publicUploadLimiter, guardImageKitUpload, handleImageKitUploadRequest);
 
 // Unified server-side delete handler
 const handleImageKitDeleteRequest = async (req: express.Request, res: express.Response) => {
@@ -1456,10 +1507,10 @@ const handleImageKitDeleteRequest = async (req: express.Request, res: express.Re
   }
 };
 
-app.post("/api/imagekit/delete", handleImageKitDeleteRequest);
+app.post("/api/imagekit/delete", requireAdmin, handleImageKitDeleteRequest);
 
 // List files currently stored in ImageKit Media Library
-app.get("/api/imagekit/files", async (req, res) => {
+app.get("/api/imagekit/files", requireAdmin, async (req, res) => {
   try {
     const searchPath = typeof req.query.path === "string" ? req.query.path : undefined;
     const files = await listAllImageKitFiles(searchPath);
@@ -1535,7 +1586,7 @@ function sendPdfResponse(
 }
 
 // Endpoint 1: Upload & cache endpoint: Stores an exact binary copy of the uploaded resume PDF
-app.post("/api/resume/upload", async (req, res) => {
+app.post("/api/resume/upload", requireAdmin, async (req, res) => {
   try {
     const { id, name, publicId, fileBase64 } = req.body;
     if (!fileBase64) {
@@ -1665,6 +1716,18 @@ app.get("/api/resume/download", async (req, res) => {
       ? (nameParam || "Avinash_Shajan_UX_Designer_Resume.pdf")
       : `${nameParam || "Avinash_Shajan_UX_Designer_Resume"}.pdf`;
 
+    // Only fetch from this portfolio's own ImageKit account (or the exact primary URL from the DB).
+    if (rawUrl) {
+      const { urlEndpoint } = getImageKitConfig();
+      const primaryUrl = (await getActivePrimaryResumeFromDb())?.url || "";
+      const ownPrefix = urlEndpoint
+        ? urlEndpoint.replace(/\/+$/, "") + "/"
+        : primaryUrl
+          ? primaryUrl.split("/").slice(0, 4).join("/") + "/"
+          : "";
+      const trusted = rawUrl === primaryUrl || (ownPrefix && rawUrl.startsWith(ownPrefix));
+      if (!trusted) rawUrl = "";
+    }
     const extractedPublicId = rawUrl ? extractImageKitCacheKeyServer(rawUrl) : null;
     const effectivePublicId = publicIdParam || extractedPublicId || "";
 
@@ -1702,13 +1765,10 @@ app.get("/api/resume/download", async (req, res) => {
           const buf = Buffer.from(arrayBuf);
           if (isValidPdfBuffer(buf)) {
             console.log(`[Resume Download] Successfully downloaded verified PDF (${buf.length} bytes). Caching on server.`);
-            if (idParam && idParam !== "default-local-resume" && idParam !== "primary") {
-              const safeId = String(idParam).replace(/[^a-zA-Z0-9_-]/g, "_");
-              fs.writeFile(path.join(RESUME_STORAGE_DIR, `${safeId}.pdf`), buf, () => {});
-            }
-            if (effectivePublicId) {
-              const safePubId = String(effectivePublicId).replace(/[^a-zA-Z0-9_-]/g, "_");
-              fs.writeFile(path.join(RESUME_STORAGE_DIR, `${safePubId}.pdf`), buf, () => {});
+            // Cache only under the key derived from the (trusted) URL itself, never a caller-chosen id.
+            if (extractedPublicId) {
+              const safeKey = String(extractedPublicId).replace(/[^a-zA-Z0-9_-]/g, "_");
+              fs.writeFile(path.join(RESUME_STORAGE_DIR, `${safeKey}.pdf`), buf, () => {});
             }
 
             sendPdfResponse(res, buf, cleanFilename, inlineParam);
@@ -1798,9 +1858,12 @@ async function generateGeminiContentWithRetry(ai: GoogleGenAI, fullPrompt: strin
 }
 
 // AI Testimonial Generator API endpoint
-app.post("/api/testimonial/generate", async (req, res) => {
+app.post("/api/testimonial/generate", aiLimiter, async (req, res) => {
   try {
-    const { keywords, tone = "natural", authorRole = "", authorCompany = "" } = req.body || {};
+    const keywords = capText(req.body?.keywords, 1500);
+    const tone = capText(req.body?.tone, 30) || "natural";
+    const authorRole = capText(req.body?.authorRole, 100);
+    const authorCompany = capText(req.body?.authorCompany, 100);
 
     if (!keywords || typeof keywords !== "string" || keywords.trim().length < 2) {
       res.status(400).json({
@@ -1893,11 +1956,18 @@ Write one authentic first-person testimonial paragraph based on these points.`;
 });
 
 // Gemini Chat API endpoint
-app.post("/api/chat", async (req, res) => {
+app.post("/api/chat", aiLimiter, async (req, res) => {
   try {
-    const { message, history } = req.body;
+    const message = capText(req.body?.message, 2000);
+    // Keep only the last 10 turns, each capped, so requests stay small and cheap.
+    const history = Array.isArray(req.body?.history)
+      ? req.body.history.slice(-10).map((h: any) => ({
+          sender: capText(h?.sender, 20),
+          text: capText(h?.text, 2000),
+        }))
+      : [];
 
-    if (!message || typeof message !== "string") {
+    if (!message) {
       res.status(400).json({ error: "INVALID_REQUEST", message: "Message is required." });
       return;
     }

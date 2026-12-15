@@ -1,5 +1,6 @@
 import { ExternalArticle } from "../types/externalArticle";
 import { isFirebaseConfigured, db } from "../utils/firebase";
+import { isAdminAuthenticated } from "../utils/auth";
 import { collection, onSnapshot, doc, getDocs, setDoc, deleteDoc } from "firebase/firestore";
 
 const STORAGE_KEY = "portfolio_external_articles";
@@ -232,7 +233,8 @@ function setupExternalArticlesFirestoreSync() {
 }
 
 export async function syncToFirestore(articles: ExternalArticle[]): Promise<void> {
-  if (!isFirebaseConfigured || !db) return;
+  // Only the admin writes; this also stops visitor browsers deleting "unknown" articles.
+  if (!isFirebaseConfigured || !db || !isAdminAuthenticated()) return;
   try {
     const collRef = collection(db, COLLECTION_NAME);
     const existing = await getDocs(collRef);

@@ -1,30 +1,75 @@
 rules_version = '2';
 
+// Security model
+//   - Admin (signed in with Firebase Auth as ADMIN_EMAIL below): full read/write.
+//   - Visitors: read published portfolio content only.
+//   - Visitors may create (never edit/delete) a testimonial or a community-board mark,
+//     with strict field and size checks.
+//   - Everything else (bookings, unknown collections) is admin-only.
+// Keep ADMIN_EMAIL in sync with VITE_ADMIN_EMAIL / ADMIN_EMAIL in .env.
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /settings/{settingId} {
-      allow read, write: if true;
-      match /items/{itemId} {
-        allow read, write: if true;
-      }
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == "avinashts1122@gmail.com";
     }
-    match /exploration_insights/{insightId} {
-      allow read, write: if true;
+
+    function str(field, maxLen) {
+      return request.resource.data[field] is string
+        && request.resource.data[field].size() <= maxLen;
     }
-    match /testimonials/{testimonialId} {
-      allow read, write: if true;
+
+    function optStr(field, maxLen) {
+      return !(field in request.resource.data) || str(field, maxLen);
     }
-    match /field_notes/{noteId} {
-      allow read, write: if true;
-    }
-    match /session_bookings/{bookingId} {
-      allow read, write: if true;
-    }
-    match /external_articles/{articleId} {
-      allow read, write: if true;
-    }
+
+    // Default: admin only (covers session_bookings and any collection not listed below).
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if isAdmin();
+    }
+
+    // Public portfolio content: anyone may read, only the admin writes (via the default rule).
+    // A list match handles collection names that contain spaces.
+    match /{coll}/{id} {
+      allow read: if coll in [
+        "projects", "blogs", "field_notes", "exploration_insights", "external_articles",
+        "about_more_items", "alma_maters", "captured_moments", "interests", "mentorship_photos",
+        "profile_pictures", "project designing", "project_designing", "hero section image",
+        "hero_section_image", "resumes", "resume_settings", "site_settings", "settings"
+      ];
+    }
+    match /settings/{settingId}/items/{itemId} { allow read: if true; }
+
+    // Testimonials: public read; visitors may submit one new testimonial, never change or delete.
+    match /testimonials/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.id == id
+        && id.matches('^T_[0-9]+_[a-z0-9]{1,8}$')
+        && request.resource.data.keys().hasOnly(
+             ['id', 'name', 'position', 'company', 'quote', 'ImgUrl', 'linkedInUrl', 'createdAt', 'status'])
+        && str('name', 100)
+        && str('quote', 3000)
+        && optStr('position', 120)
+        && optStr('company', 120)
+        && optStr('ImgUrl', 500)
+        && optStr('linkedInUrl', 300)
+        && optStr('status', 20)
+        && str('createdAt', 40);
+    }
+
+    // Community board: public read; visitors may add one mark, never change or delete.
+    match /community_board/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.id == id
+        && id.matches('^cm_[0-9]+_[a-z0-9]{1,8}$')
+        && request.resource.data.keys().hasOnly(['id', 'emoji', 'name', 'x', 'y', 'createdAt', 'isUserAdded'])
+        && str('emoji', 16)
+        && str('name', 60)
+        && request.resource.data.x is number && request.resource.data.x >= 0 && request.resource.data.x <= 100
+        && request.resource.data.y is number && request.resource.data.y >= 0 && request.resource.data.y <= 100
+        && str('createdAt', 40);
     }
   }
 }

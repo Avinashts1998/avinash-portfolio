@@ -1,3 +1,4 @@
+import { isAdminApiRequest } from "../_adminAuth";
 import crypto from "crypto";
 import type { IncomingMessage, ServerResponse } from "http";
 
@@ -34,9 +35,7 @@ function getImageKitConfig() {
   };
 }
 
-export default function handler(req: ApiReq, res: ApiRes) {
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Origin", "*");
+export default async function handler(req: ApiReq, res: ApiRes) {
   res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept");
   res.setHeader("Cache-Control", "no-store");
@@ -47,6 +46,10 @@ export default function handler(req: ApiReq, res: ApiRes) {
 
   if (req.method !== "GET") {
     return res.status(405).json({ error: "METHOD_NOT_ALLOWED", message: "Method not allowed" });
+  }
+
+  if (!(await isAdminApiRequest(req))) {
+    return res.status(401).json({ error: "UNAUTHORIZED", message: "Admin sign-in required." });
   }
 
   const { privateKey, publicKey, urlEndpoint, configured } = getImageKitConfig();

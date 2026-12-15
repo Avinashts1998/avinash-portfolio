@@ -1,3 +1,4 @@
+import { adminFetch } from "../utils/auth";
 import { collection, doc, setDoc, getDocs, deleteDoc, onSnapshot, writeBatch } from "firebase/firestore";
 import { db, isFirebaseConfigured } from "../utils/firebase";
 import { uploadResumeToImageKit, deleteImageFromImageKit } from "../utils/imagekit";
@@ -239,7 +240,7 @@ export const resumeService = {
       });
       const fileBase64 = await base64Promise;
 
-      await fetch("/api/resume/upload", {
+      await adminFetch("/api/resume/upload", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
