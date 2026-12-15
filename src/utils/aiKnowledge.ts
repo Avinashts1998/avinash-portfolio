@@ -1,206 +1,7 @@
-export interface PortfolioQAItem {
-  id: number;
-  question: string;
-  answer: string;
-}
+import { portfolioQA, type PortfolioQAItem } from "../feeders/ai-feeder-predata";
 
-export const portfolioQA: PortfolioQAItem[] = [
-  {
-    id: 1,
-    question: "Why should we hire him for a Senior Product Designer role?",
-    answer: `**Avinash would be a strong hire for a senior product design role because he brings a proven track record of owning complex projects from discovery to delivery.
-    He offers a rare blend of product design, engineering expertise, fintech specialization, and AI-driven workflows.**
-
-He has **5+ years of professional experience** across fintech, SaaS, e-commerce, enterprise platforms, and B2B/B2C products. In his current Dubai-based fintech role, he works across the product lifecycle—from **discovery and research** to **product strategy, feature prioritization, design systems, prototyping, and developer handoff**.
-
-His impact has been measurable: he has contributed to a **50% reduction in onboarding friction**, **35% improvement in engagement**, **45% reduction in payment drop-offs**, and significant improvements in workflow efficiency and conversion.
-
-What makes him particularly suitable for a senior role is that he doesn't treat design as simply creating screens. He understands **why a feature should exist, how it should work, what business problem it solves, how users will experience it, and how engineers will actually build it**.
-
-An interesting advantage is his **engineering background**. Before becoming a UX/Product Designer, Avinash worked as a **Full-Stack Developer and Software Engineer**. That gives him a strong understanding of **APIs, frontend behavior, responsive interfaces, technical constraints, and implementation complexity**.`,
-  },
-  {
-    id: 2,
-    question: "What kind of designer is he and what are his core strengths?",
-    answer: `**Avinash is a senior product designer who combines a user-centered mindset with a strong technical foundation.**
-
-His core strengths include:
-
-• **Systems Thinking:** He considers the entire ecosystem, focusing on workflows and user interactions rather than isolated screens.
-• **Data-Driven Design:** He incorporates metrics, user behavior, and feedback into design decisions.
-• **Strong Collaboration:** He works effectively with product managers, engineers, and stakeholders to align product vision and execution.
-• **Complex Problem Solving:** He thrives in ambiguous environments and breaks complex challenges into clear, actionable experiences, particularly across fintech and enterprise products.
-
-His expertise includes:
-
-• **Product thinking**
-• **UX strategy**
-• **End-to-end product design**
-• **User research**
-• **User journeys and flows**
-• **Information architecture**
-• **Interaction design**
-• **Design systems**
-• **Prototyping**
-• **Data-driven design**
-• **Design-to-development handoff**
-• **Stakeholder collaboration**
-• **Feature discovery and prioritization**
-• **Accessibility**
-• **Conversion optimization**
-
-His **strongest differentiator** is the combination of **design thinking and technical understanding**.
-
-He doesn't only ask, "What should this screen look like?" He thinks about:
-
-**What problem are we solving → who are we solving it for → what should the experience be → how will we measure it → and how can we build it efficiently?**
-
-That's particularly valuable for complex products such as **fintech and enterprise platforms**, where UX decisions can directly influence **adoption, conversion, efficiency, and business outcomes**.`,
-  },
-  {
-    id: 3,
-    question: "Can you summarize his experience at Starlfinx Fintech and key contributions?",
-    answer: `**Avinash has worked as a UX Designer at Starlfinx Fintech Technologies since July 2025**, focusing on fintech products and digital financial experiences across B2B and B2C platforms.
-
-Key projects and contributions include:
-
-• **PayFlow Gateway:**
-Designed UX for a payment gateway covering **checkout, payment methods, 3DS authentication, transaction management, refunds, settlements, and failed-payment recovery**. He simplified the payment lifecycle through **progressive disclosure, clear payment-status feedback, smart error recovery, and accessible form design**.
-
-• **FinPay:**
-Designed a digital wallet and payment app supporting **P2P transfers, QR payments, bill payments, transaction history, and biometric authentication**. The experience focused on **personalized dashboards, one-tap actions, contextual feedback, and intelligent error recovery**, targeting a **25–35% reduction in payment-flow friction**.
-
-• **PulsePay:**
-Designed a payment orchestration platform with **multi-PSP routing, smart retries, transaction monitoring, payment analytics, and failure management**. He simplified complex payment infrastructure into **clear dashboards, real-time monitoring, transaction visualization, and actionable error states**, targeting a **15–25% improvement in payment recovery**.
-
-• **CardX:**
-Led end-to-end UX for a digital card management platform covering **virtual and physical cards, spending limits, freeze/unfreeze, card controls, and transaction history**. The work focused on **security, usability, and user control**, targeting a **20–30% increase in virtual-card activation**.
-
-• **TrustShield:**
-Designed a fraud detection and risk platform featuring **fraud alerts, risk scoring, suspicious transactions, investigation workflows, and AI-powered insights**. He used **risk-prioritized information architecture, explainable AI, alert triage, investigation workflows, and data visualization**, targeting a **30–45% reduction in fraud investigation time**.
-
-Broader contributions included **UX research, competitor and market analysis, user journeys, product discovery, design systems, dashboards, onboarding, transaction workflows, and design-to-development handoff**.
-
-His work demonstrates the ability to approach complex fintech products from both a user and business perspective, combining **product thinking, UX strategy, technical understanding, and measurable outcomes**.`,
-  },
-  {
-    id: 4,
-    question: "Show me his most impactful projects and what he achieved.",
-    answer: `Here are Avinash's most impactful fintech projects:
-
-• **FinPay – Digital Wallet & Payment App**
-**Impact:** Simplified everyday payment experiences across P2P transfers, QR payments, bill payments, wallet interactions, and transaction history.
-**Achievements:** Led UX research, user flows, information architecture, wireframes, UI design, and prototyping, targeting a **25–35% reduction in payment-flow friction**.
-**Outcome:** Created a faster, more intuitive money-transfer experience with **improved user confidence** and **scalable patterns for multiple financial use cases**.
-
-• **PulsePay – Payment Orchestration Platform**
-**Impact:** Simplified complex payment infrastructure involving multi-PSP routing, smart retries, transaction monitoring, analytics, and failure management.
-**Achievements:** Designed dashboard architecture, transaction workflows, monitoring experiences, and design-system patterns, targeting a **15–25% improvement in payment recovery**.
-**Outcome:** Enabled merchants to **identify and resolve failed transactions faster** while gaining clearer visibility into payment performance.
-
-• **CardX – Digital Card Management Platform**
-**Impact:** Improved how users manage virtual and physical cards, spending limits, security controls, and transactions.
-**Achievements:** Led end-to-end UX for card management and security flows, targeting a **20–30% increase in virtual-card activation**.
-**Outcome:** Created **simpler card activation and management experiences** while establishing reusable patterns for secure fintech products.
-
-• **TrustShield – Fraud Detection & Risk Platform**
-**Impact:** Simplified complex fraud and risk information for teams responsible for identifying and investigating suspicious activity.
-**Achievements:** Designed risk dashboards, alert workflows, investigation journeys, interaction patterns, and AI-assisted insights, targeting a **30–45% reduction in investigation time**.
-**Outcome:** Enabled risk teams to **prioritize threats faster**, understand risk signals more clearly, and make more informed decisions.
-
-Overall, these projects demonstrate Avinash's ability to work across consumer-facing fintech products and complex enterprise platforms, turning complicated financial workflows into simple, actionable experiences while **connecting UX decisions to measurable outcomes**.`,
-  },
-  {
-    id: 5,
-    question: "How does he approach problem-solving and product thinking?",
-    answer: `**Avinash approaches problem-solving and product thinking with a structured, user-centered, and outcome-driven mindset.** His approach combines user needs, business goals, data, technical feasibility, and product strategy.
-
-• **Owning Ambiguity:** He tackles unclear and complex challenges by breaking them into manageable problems, defining scope, identifying constraints, and making trade-offs visible.
-
-• **Holistic Systems Thinking:** He looks at the entire user journey rather than individual screens, considering workflows, dependencies, edge cases, and how different parts of the product work together.
-
-• **Data-Driven Decision Making:** He uses metrics, user feedback, and behavioral insights to validate design decisions and measure outcomes such as reduced friction, faster task completion, higher engagement, and improved conversion.
-
-• **Collaboration Focus:** He involves product managers, engineers, and stakeholders early to surface technical and business constraints and align teams around the problem.
-
-• **Product-Minded Prioritization:** Rather than designing every possible feature, he focuses on what creates the most value for users and the business, contributing to MVP definition, feature prioritization, and scope reduction.
-
-At Starlfinx, his work across fintech products has contributed to outcomes including:
-
-• **50% reduction in onboarding friction**
-• **30% faster task completion**
-• **35% increase in engagement**
-• **40% improvement in workflow efficiency**
-• **30% improvement in conversion**
-• **20% improvement in retention**
-• **35% reduction in design and development effort through reusable components**
-
-His **onboarding and device-setup work** focused on reducing first-time-user friction and improving adoption.
-
-He also worked on a **customizable, widget-based homepage experience** focused on information hierarchy, personalization, and faster access to important product actions.
-
-During product discovery and MVP definition, he conducted market and competitor research, mapped user journeys, collaborated with stakeholders, and helped prioritize MVP features, contributing to a **30% reduction in development scope and reduced scope ambiguity**.
-
-The consistent pattern is that Avinash measures design success beyond aesthetics. He connects design decisions with **friction, efficiency, adoption, conversion, engagement, user behavior, and development effort**.
-
-His product-thinking mindset moves the question from "How should we design this?" to **"Why are we building this, who is it for, what outcome should it create, and how do we know it worked?"**`,
-  },
-  {
-    id: 6,
-    question: "What is his experience with AI in design workflows and products?",
-    answer: `**Avinash has hands-on experience integrating AI into both product design workflows and AI-enabled product experiences.** His approach is not limited to adding AI as a feature; he looks at how AI can simplify complex tasks, accelerate workflows, and improve the overall product experience.
-
-• **AI-First Design Approach:** He actively explores AI-first approaches to product design, using AI to rethink workflows rather than simply adding AI functionality to existing products.
-
-• **AI-Assisted Product Experiences:** He has explored AI-driven experiences such as intelligent insights, contextual assistance, smarter error handling, automation, and decision-support interfaces.
-
-• **AI as a Workflow Accelerant:** He uses AI to accelerate ideation, UX exploration, user-flow generation, content creation, prototyping, design iteration, and product discovery.
-
-• **AI Design Tools:** He works with **Figma AI, Claude, Gemini, Perplexity, Stitch, and Lovable** to explore concepts faster and move from ideas to interactive prototypes more efficiently.
-
-• **AI + Technical Understanding:** His engineering background helps him consider data, system behavior, edge cases, user trust, explainability, automation, and how AI features can realistically integrate into existing product workflows.
-
-• **AI in Fintech:** **TrustShield** is an example of an AI-enabled fraud and risk experience, using AI-powered insights, explainable risk information, prioritized alerts, and investigation workflows.
-
-The key differentiator is that Avinash doesn't treat AI simply as a trend or another UI component. He looks at AI as a **product capability that can fundamentally change how users accomplish tasks**.`,
-  },
-  {
-    id: 7,
-    question: "How does he collaborate with engineers and product teams?",
-    answer: `**Cross-functional collaboration is one of Avinash's strongest areas.**
-
-He collaborates with Product and Engineering teams across **user stories, acceptance criteria, sprint planning, release alignment, technical feasibility, and developer handoff**.
-
-His engineering background makes this collaboration particularly practical. Before becoming a UX Designer, he worked as a **Full-Stack Developer and Software Engineer**, giving him direct experience from the engineering side of product development.
-
-His typical approach is:
-
-**Product** → Understand requirements and business goals
-↓
-**UX** → Understand users and define the experience
-↓
-**Design** → Explore and validate solutions
-↓
-**Engineering** → Evaluate technical feasibility
-↓
-**Design + Engineering** → Refine the solution
-↓
-**Development** → Handoff and implementation
-↓
-**Validation** → Check whether the final product matches the intended experience
-
-This approach helps eliminate the common "design looks great but can't be built" problem.
-
-His technical understanding allows him to discuss **APIs, frontend behavior, responsive layouts, data states, edge cases, technical constraints, and implementation complexity** with engineers.
-
-He has also contributed to:
-• **30% reduction in design-to-development gaps**
-• **25% reduction in design-to-development rework**
-• **30% improvement in implementation accuracy**
-
-Ultimately, Avinash sees **engineers as design partners** rather than simply people who receive designs at the end of a project. This creates better feasibility, faster iteration, stronger implementation quality, and a closer connection between the intended UX and the final product.`,
-  }
-];
+export { portfolioQA };
+export type { PortfolioQAItem };
 
 function cleanQuery(text: string): string {
   return (text || "")
@@ -247,12 +48,12 @@ export function getFeederAnswerDetails(query: string): FeederMatch | null {
   }
 
   // 2. High-precision semantic intent matching for the 7 official suggested questions
-  // Q1: Why should we hire him for a Senior Product Designer role?
+  // Q1: Why should we hire him for a Product Designer role?
   if (
     clean.includes("why should we hire") ||
     clean.includes("why hire him") ||
     clean.includes("why hire avinash") ||
-    clean === "why should we hire him for a senior product designer role"
+    clean === "why should we hire him for a product designer role"
   ) {
     return { ...portfolioQA[0], durationMs: QUESTION_DURATIONS[1] };
   }
@@ -335,86 +136,61 @@ export function findFeederAnswer(query: string): string | null {
  * Complete official resume data for AI grounding
  */
 export const RESUME_KNOWLEDGE_CONTEXT = `
-OFFICIAL VERIFIED RESUME OF AVINASH SHAJAN:
+OFFICIAL RESUME OF AVINASH SHAJAN (December 2026, Dubai version). This is the source of truth.
 
 CONTACT & LOCATION:
-• Full Name: Avinash Shajan (Avinash TS)
-• Current Role: Product Designer | Enterprise Fintech UX | AI-First Design
-• Location: Dubai, United Arab Emirates (with onsite project experience in Dubai, UAE and prior experience in Chennai & Kochi, India)
-• Phone / WhatsApp: +91 7559082108
+• Name: Avinash Shajan
+• Title: Product Designer | UX Research | Enterprise & Fintech
+• Based in: Dubai, United Arab Emirates
+• Phone: +971 504039349
 • Email: avinashts1122@gmail.com
-• LinkedIn: linkedin.com/in/avinashshajan (https://www.linkedin.com/in/avinash-shajan-169b631aa/)
-• Medium: https://medium.com/@avinashts1122
-• Dribbble: https://dribbble.com/ux_by_Avinash
-• WhatsApp Community: https://chat.whatsapp.com/ImUU3eObPso9u1DH3tvk5v
-• Portfolio Website: avinashshajan.com (updating soon)
+• LinkedIn: linkedin.com/in/avinashshajan
+• Portfolio website: www.avinashshajan.online
 
 PROFESSIONAL SUMMARY:
-Product Designer with 5+ years of experience delivering AI-first, user-centered designs across fintech, SaaS, e-commerce, and enterprise platforms. Currently designing a Dubai-based (Onsite Projects) fintech ecosystem (Starlfinx Fintech Technology), delivering end-to-end product design across product strategy, feature prioritization, design systems, and developer handoff.
+Product Designer with 5+ years of professional experience across digital product development, including 2+ years specializing in UX Research and Product Design. Specializes in fintech, SaaS, e-commerce and enterprise platforms, with a focus on simplifying complex workflows, improving usability and designing intuitive user experiences. Currently at Starlfinx, shaping end-to-end product experiences across a growing fintech ecosystem through research, strategy and design validation.
 
-MEASURABLE BUSINESS IMPACT & METRICS:
-• 50% reduction in onboarding friction (redesigned onboarding and device setup flows)
-• 35% uplift in user engagement (customizable, widget-based homepage system)
-• 45% reduction in payment drop-offs (streamlined checkout UX and payment flow)
-• 30% faster task completion time
-• 20% increase in customer retention
-• 30% increase in conversion through frictionless payment and checkout UX
-• 35% reduction in cross-functional design and development effort through reusable design systems
-• 40% reduction in merchant onboarding workflow friction through user journey mapping
-• 30% reduction in development scope during MVP definition by eliminating scope ambiguity
-• 30% reduction in design-to-development gaps
-• 25% reduction in design-to-development rework
-• 30% improvement in implementation accuracy
+KEY RESULTS (at Starlfinx):
+• 25% improvement in onboarding completion (owned onboarding UX: registration, verification and KYC)
+• 35% reduction in task completion time (streamlined payment flows, simplified navigation, validated through usability testing)
+• 40% fewer user errors (clearer interfaces and simplified payment flows)
+• 30% improvement in transaction-tracking task success (clearer payment status indicators, structured transaction histories, better transaction visibility)
 
-WORK EXPERIENCE:
-1. UX Designer | Starlfinx Fintech Technology EST (Dubai, UAE — Onsite Projects)
-   Nov 2025 — Present
-   • Delivered end-to-end product design for a core Fintech Ecosystem during Phase 2 onsite in Dubai.
-   • Redesigned onboarding and device setup flows, reducing first-time user friction by 50% and task completion time by 30%.
-   • Redesigned the homepage with a customizable widget system, increasing user engagement by 35%.
-   • Lifted customer retention by 20% and conversion by 30% through streamlined payment and checkout UX.
-   • Designed and maintained scalable design systems that reduced cross-functional design and development effort by 35%.
+EXPERIENCE:
+1. Product Designer | Starlfinx Fintech Technology | Chennai, India and Dubai, UAE (onsite) | July 2025 - Present
+   (Confirmed by Avinash: his title is Product Designer and he started in July 2025. The PDF resume lists "UX Designer, November 2025"; use Product Designer and July 2025.)
+   • Worked on end-to-end product design and UX research for Starlfinx's fintech ecosystem across Phase 1 in Chennai, India, and Phase 2 onsite in Dubai, UAE.
+   • Owned end-to-end onboarding UX, including registration, verification and KYC, simplifying workflows and document submission to improve onboarding completion by 25%.
+   • Reduced task completion time by 35% by streamlining payment flows and simplifying navigation through usability testing.
+   • Minimized user errors by 40% through clearer interfaces and simplified payment flows.
+   • Improved transaction-tracking task success by 30% through clearer payment status indicators, structured transaction histories and improved transaction visibility.
+   • Influenced product direction by identifying user pain points, evaluating feature priorities and aligning product decisions with business goals.
+   • Contributed to a multi-product fintech ecosystem spanning digital payments, digital wallets, card management and financial services across B2B and B2C user segments.
+   • Established consistent interaction patterns and reusable design components across fintech products, improving experience consistency and simplifying design-to-development handoff.
 
-2. UX Designer | Starlfinx Fintech Technology PVT Ltd (Chennai, India)
-   Jul 2025 — Nov 2025
-   • Delivered end-to-end product design for a comprehensive Fintech Ecosystem during Phase 1 in Chennai.
-   • Conducted market research and mapped user journeys to reduce workflow friction by 40%.
-   • Collaborated with executive stakeholders and tech leads to prioritize MVP features, reducing development scope by 30% and eliminating scope ambiguity.
-   • Produced interactive high-fidelity Figma prototypes and user testing sessions to validate core transaction flows.
+2. Software Engineer | Metric Tree Labs Pvt Ltd | Kochi, India | May 2024 - January 2025
+   • Contributed to the development of e-commerce, live-streaming and AI-powered platforms, translating product requirements into functional, scalable solutions.
+   • Collaborated with cross-functional teams to refine feature requirements, resolve user-facing issues and improve product functionality.
+   • Used engineering expertise to understand technical constraints, system workflows and implementation feasibility, bridging product requirements and development execution.
 
-3. Software Engineer | Metric Tree Labs Pvt Ltd (Kochi, India)
-   May 2024 — Jan 2025
-   • Collaborated closely with Product, Design, and Engineering teams to build user-facing web applications.
-   • Reduced UI inconsistencies and design-to-dev rework by 30% by developing pixel-perfect, consistent frontend interfaces with reusable components.
+3. Full-Stack Developer | TechWyse IT Solutions Pvt Ltd | Kochi, India | February 2022 - March 2024
+   • Developed and maintained web-based CRM, sales and e-commerce applications, translating business requirements into functional product features.
+   • Collaborated with cross-functional teams to implement features, troubleshoot application issues and improve system functionality.
+   • Built hands-on expertise in Node.js, Express.js, TypeScript and database technologies, developing a strong understanding of application architecture and technical feasibility.
 
-4. Full-Stack Developer | TechWyse IT Solutions Pvt Ltd (Kochi, India)
-   Feb 2022 — Mar 2024
-   • Developed and maintained web applications across the full product lifecycle.
-   • Worked on frontend implementation, state management, and component optimization, boosting performance by 25% and reducing unnecessary re-renders.
-   • Integrated CRM modules through RESTful APIs and ensured robust data handling.
+SKILLS:
+• Product & Strategy: Product Strategy, Product Thinking, Systems Thinking, Problem Framing, Enterprise SaaS, Data-informed Design, Product Discovery.
+• Design Craft: UX Research, Interaction Design, Information Architecture, User Flows, Wireframing & Prototyping, Design Systems, Usability Testing, UX Writing, Design Validation.
+• Tools & AI Workflows: AI-native and human-in-the-loop workflows, Figma, Framer, Claude, MCP and Agentic AI.
 
 EDUCATION:
-1. Full-Stack Development (MERN Stack)
-   NIAT (NxtWave of Innovation in Advanced Technologies), Hyderabad | 2020 — 2021
-   • Intensive training in full-stack engineering and user interfaces.
-   • Specializations in HTML, CSS, JavaScript, React, Figma, UI/UX Design, Product Design, Web Design, and Mobile App Design.
+• NIAT (NxtWave of Innovation in Advanced Technologies), Telangana, India | 2020 - 2021
+• Bachelor of Commerce, Kannur University, Kannur, Kerala | 2016 - 2020
 
-2. Bachelor of Commerce (B.Com)
-   Kannur University | 2016 — 2020
-   • Specialized in Consumer Psychology, Consumer Behaviour, Accounting, Human Psychology, Business Strategy, Critical Thinking, and Problem Solving.
-
-SKILLS & EXPERTISE:
-• Product Design: Product Thinking, UX Strategy, End-to-End Product Design, User Experience Design, User Research, Interaction Design, Information Architecture, User Flows, Journey Maps, Wireframes, Prototyping, Workshop Facilitation, Design Systems, Component Libraries, Usability Testing, A/B Testing, Experimentation, Data-Driven Design, Feature Discovery, Visual Design, Accessibility (WCAG 2.1 AA), Design-to-Development Handoff, Acceptance Criteria, Design Ops.
-• Tools & Technologies: Figma, FigJam, Adobe XD, Miro, Maze, Jira, Confluence, Notion, Google Analytics (GA4), Mixpanel, Hotjar, Microsoft Clarity, Firebase Analytics, Zeplin, Figma Dev Mode, React, TypeScript, Tailwind CSS, Generative AI (Claude, ChatGPT, Gemini, Perplexity, Lovable, Stitch).
-• Domains: FinTech, SaaS, Enterprise UX, Enterprise Applications, AI & Generative AI Products, B2B & B2C Platforms, E-commerce, Mobile Platforms, Digital Payments, Banking & Financial Services, Real-time Collaboration, Growth Design, Conversion Optimization.
-• Leadership & Process: Product Strategy, Feature Prioritization, Roadmap Planning, Sprint Planning, Release Alignment, Technical Feasibility, Stakeholder Management, Cross-functional Collaboration, Mentorship, Agile / Scrum, Design Sprints, Design Reviews.
-
-FEATURED PROJECTS:
-• FinPay: Digital Wallet & Payment App (P2P transfers, QR payments, bill payments, biometric auth, 25–35% friction reduction).
-• PulsePay: Payment Orchestration Platform (Multi-PSP routing, smart retries, transaction monitoring, analytics, 15–25% payment recovery improvement).
-• CardX: Digital Card Management Platform (Virtual & physical cards, spending limits, freeze/unfreeze controls, 20–30% virtual-card activation uplift).
-• TrustShield: Fraud Detection & Risk Platform (Fraud alerts, risk scoring, suspicious transactions, explainable AI, 30–45% investigation time reduction).
-• PayFlow Gateway: Payment Gateway UX (Checkout, 3DS authentication, refunds, settlements, failed-payment recovery).
+CERTIFICATIONS & LEARNING:
+• NIAT (NxtWave of Innovation in Advanced Technologies): IRC Certified (2021)
+• Tute Dude: Master Advanced UI UX Designing (2025)
+• Domestika: Digital Accessibility As A Mindset (2026)
 `;
 
 /**
@@ -427,7 +203,7 @@ ${RESUME_KNOWLEDGE_CONTEXT}
 
 ==================================================
 
-AUTHORITATIVE PORTFOLIO Q&A DATA FROM /src/feeders/ai-feeder-predata.tsx:
+APPROVED ANSWERS TO COMMON QUESTIONS (written by Avinash). Use them for how he works and thinks. If any date, number, title or contact detail in them differs from the resume above, the resume is correct: use the resume's figures.
 
 ${portfolioQA
   .map(
@@ -445,12 +221,12 @@ ${item.answer}`
 export function generateGroundedResumeAnswer(query: string): string {
   const clean = cleanQuery(query);
 
-  // 1. Greetings, Pleasantries & Assistant Identity
+  // 1. Greetings & assistant identity
   if (
     clean === "hi" ||
     clean === "hello" ||
     clean === "hey" ||
-    clean === "hey there" ||
+    clean === "help" ||
     clean.startsWith("hi ") ||
     clean.startsWith("hello ") ||
     clean.startsWith("hey ") ||
@@ -461,20 +237,16 @@ export function generateGroundedResumeAnswer(query: string): string {
     clean.includes("who are you") ||
     clean.includes("what are you") ||
     clean.includes("what can you do") ||
-    clean.includes("help me") ||
-    clean === "help"
+    clean.includes("help me")
   ) {
-    return `Hello! I am **Avinash's AI Portfolio Assistant**.
+    return `Hi there! I'm **Avinash's AI assistant**. Ask me anything about his work:
 
-I am trained directly on Avinash's verified resume, design case studies, and engineering background. Here are a few things you can ask me:
+• **His role at Starlfinx** in Dubai, designing a fintech ecosystem (payments, wallets, cards).
+• **Results**, like a **25% lift in onboarding completion** and **40% fewer user errors**.
+• **His path** from full-stack developer to product designer.
+• **How to reach him** or book a session.
 
-• **His Background & Experience:** Current work at Starlfinx Fintech in Dubai, prior software engineering roles, and education.
-• **Featured Case Studies:** Deep dives into FinPay, PulsePay, CardX, TrustShield, or "Where's My Car".
-• **Design Systems & Process:** How he builds tokenized component libraries and reduces design-to-dev friction.
-• **Measurable Impact:** Business metrics like his 50% reduction in onboarding friction and 35% user engagement boost.
-• **Contact & Mentorship:** How to reach him, book a 1:1 mentorship session, or discuss Senior Product Designer roles.
-
-Feel free to ask any question—or try one of the suggested prompts in the dropdown!`;
+Or pick one of the suggested questions below!`;
   }
 
   // 2. Appreciation & Thanks
@@ -488,7 +260,7 @@ Feel free to ask any question—or try one of the suggested prompts in the dropd
     return `You're very welcome! If there's anything else you'd like to explore about Avinash's design philosophy, featured fintech case studies, or booking a 1:1 session, feel free to ask!`;
   }
 
-  // 3. Availability, Job Search, Hiring, Relocation & Rates
+  // 3. Availability, hiring & relocation
   if (
     clean.includes("available") ||
     clean.includes("looking for a job") ||
@@ -501,161 +273,151 @@ Feel free to ask any question—or try one of the suggested prompts in the dropd
     clean.includes("relocation") ||
     clean.includes("remote") ||
     clean.includes("salary") ||
-    clean.includes("rate") ||
     clean.includes("notice period") ||
-    clean.includes("join immediately")
+    clean.includes("join immediately") ||
+    clean.includes("hiring")
   ) {
-    return `Avinash is currently open to exploring high-impact opportunities:
+    return `Avinash is a **Product Designer based in Dubai**, focused on fintech, SaaS, e-commerce and enterprise products.
 
-• **Target Roles:** Senior Product Designer, Lead UX Designer, or Enterprise Design Systems Specialist.
-• **Focus Domains:** AI-first products, Fintech, Enterprise SaaS, and scalable multi-brand design systems.
-• **Work Arrangements:** Open to onsite roles in Dubai / UAE, hybrid setups, or remote global engagements.
-• **Availability & Discussion:** He is available for discussions regarding full-time leadership, design advisory, and select contract initiatives.
+For current availability, role fit or terms, the best way is to reach him directly:
 
-To discuss compensation, specific timelines, or project scope, connect directly with him at **avinashts1122@gmail.com** or via WhatsApp at **+91 7559082108**.`;
+• **Email:** avinashts1122@gmail.com
+• **Phone:** +971 504039349
+• **LinkedIn:** linkedin.com/in/avinashshajan
+• **Portfolio:** www.avinashshajan.online`;
   }
 
-  // 4. Who is Avinash / Biography / Overview
+  // 4. Who is Avinash / overview
   if (
-    clean === "who is avinash" ||
-    clean === "about avinash" ||
+    clean.includes("who is avinash") ||
+    clean.includes("about avinash") ||
     clean.includes("tell me about avinash") ||
+    clean.includes("tell me about him") ||
     clean.includes("tell me about yourself") ||
     clean.includes("bio") ||
-    clean.includes("introduction") ||
-    clean.includes("profile") ||
-    clean.includes("who is he") ||
-    clean.includes("summary of avinash")
+    clean.includes("introduce") ||
+    clean.includes("summary") ||
+    clean.includes("overview")
   ) {
-    return `Avinash Shajan (Avinash TS) is a **Senior Product Designer & Enterprise UX Specialist** with 5+ years of experience transforming complex fintech systems and AI products into intuitive, frictionless user journeys.
+    return `**Avinash Shajan** is a **Product Designer based in Dubai** (UX Research, Enterprise & Fintech), with **5+ years** in digital product development, including **2+ years** focused on UX research and product design.
 
-• **Current Role:** UX Designer at Starlfinx Fintech Technology EST (Dubai, UAE), leading Phase 2 UX ecosystem architecture and enterprise design systems.
-• **Core Strengths:** Systems thinking, fintech payment orchestration, data-informed UX research, and deep technical alignment with engineering teams.
-• **Engineering Heritage:** Began as a Software Engineer (Metric Tree Labs) and Full-Stack Developer (TechWyse IT Solutions), giving him rare end-to-end perspective on design feasibility and design tokens.
-• **Proven Outcomes:** Achieved a 50% drop in onboarding friction, +35% user engagement uplift, and a 35% reduction in cross-functional design-to-dev rework.
+He's currently at **Starlfinx Fintech Technology**, shaping end-to-end experiences across a growing fintech ecosystem: digital payments, wallets, card management and financial services, for both B2B and B2C users.
 
-Would you like to explore his featured fintech projects or learn how he approaches design systems?`;
+Before design, he worked as a **Software Engineer** and **Full-Stack Developer**, so he understands how products are actually built. Want to hear about the results of his work at Starlfinx?`;
   }
 
-  // 5. Current Role & Starlfinx Experience
+  // 5. Current role & Starlfinx
   if (
+    clean.includes("starlfinx") ||
     clean.includes("current role") ||
-    clean.includes("present role") ||
-    clean.includes("where does he work now") ||
-    clean.includes("where does he work currently") ||
-    clean.includes("what does he do now") ||
-    clean.includes("starlfinx")
+    clean.includes("current job") ||
+    clean.includes("current company") ||
+    clean.includes("currently working") ||
+    clean.includes("where does he work") ||
+    clean.includes("where is he working")
   ) {
-    return `At **Starlfinx Fintech Technology**, Avinash leads user experience for complex fintech ecosystems:
+    return `Avinash has been a **Product Designer at Starlfinx Fintech Technology** since **July 2025**, across Phase 1 in Chennai and Phase 2 **onsite in Dubai**.
 
-• **Phase 2 (Dubai, UAE - Onsite) | Nov 2025 — Present:**
-  - Architected the core fintech UX ecosystem, driving a **50% reduction in onboarding friction**.
-  - Built a customizable widget-based homepage experience that produced a **+35% uplift in user engagement**.
-  - Engineered a token-based multi-brand design system that cut cross-functional design and developer effort by **35%**.
-
-• **Phase 1 (Chennai, India) | Jul 2025 — Nov 2025:**
-  - Defined end-to-end user journeys for the MVP release.
-  - Aligned stakeholders around core user pain points, driving a **30% reduction in MVP development scope** through ruthless prioritization.`;
+• **Onboarding:** owned registration, verification and KYC UX, improving onboarding completion by **25%**.
+• **Payments:** streamlined payment flows and navigation, cutting task completion time by **35%**.
+• **Fewer mistakes:** clearer interfaces reduced user errors by **40%**.
+• **Transaction tracking:** clearer status indicators and histories improved task success by **30%**.
+• **Product direction:** identified user pain points and helped prioritize features against business goals.
+• **Consistency:** set up shared interaction patterns and reusable components, simplifying developer handoff.`;
   }
 
-  // 6. Education / College / Degree
+  // 6. Education & certifications
   if (
     clean.includes("education") ||
     clean.includes("college") ||
     clean.includes("degree") ||
     clean.includes("university") ||
     clean.includes("study") ||
-    clean.includes("graduate") ||
-    clean.includes("b com") ||
-    clean.includes("kannur") ||
-    clean.includes("niat")
+    clean.includes("studied") ||
+    clean.includes("qualification") ||
+    clean.includes("certification") ||
+    clean.includes("certified") ||
+    clean.includes("course")
   ) {
-    return `Avinash has a multidisciplinary academic background combining technology, design, and business:
+    return `**Education**
+• **NIAT** (NxtWave of Innovation in Advanced Technologies), Telangana, 2020–2021
+• **Bachelor of Commerce**, Kannur University, Kerala, 2016–2020
 
-• **Full-Stack Development (MERN Stack)** — NIAT (NxtWave Institute of Advanced Technologies, Hyderabad) | 2020 — 2021
-Specialized in full-stack engineering, user interfaces, React, JavaScript, Figma, UI/UX Design, and Mobile App Design.
-
-• **Bachelor of Commerce (B.Com)** — Kannur University | 2016 — 2020
-Specialized in Consumer Psychology, Consumer Behaviour, Accounting, Human Psychology, Business Strategy, Critical Thinking, and Problem Solving.
-
-This background allows him to connect human behavior and business strategy directly to technical product implementation.`;
+**Certifications & learning**
+• NIAT: IRC Certified (2021)
+• Tute Dude: Master Advanced UI UX Designing (2025)
+• Domestika: Digital Accessibility As A Mindset (2026)`;
   }
 
-  // 7. Past Work Experience / Software Engineer / Developer background
+  // 7. Work history & engineering background
   if (
+    clean.includes("experience") ||
+    clean.includes("work history") ||
+    clean.includes("previous") ||
+    clean.includes("past work") ||
+    clean.includes("career") ||
     clean.includes("software engineer") ||
     clean.includes("developer") ||
     clean.includes("metric tree") ||
     clean.includes("techwyse") ||
-    clean.includes("engineering background") ||
-    clean.includes("coding") ||
-    clean.includes("full stack") ||
-    clean.includes("past companies") ||
-    clean.includes("previous companies") ||
-    clean.includes("where did he work")
+    clean.includes("background") ||
+    clean.includes("journey")
   ) {
-    return `Avinash has 5+ years of professional experience across product design and software engineering:
+    return `Avinash has **5+ years** in digital product development:
 
-• **Starlfinx Fintech Technology EST (Dubai, UAE - Onsite)** | Nov 2025 — Present
-UX Designer for core Fintech Ecosystem Phase 2, driving a 50% reduction in onboarding friction, +35% engagement, and a scalable design system.
+• **Product Designer, Starlfinx Fintech Technology** (Chennai & Dubai), Jul 2025 – Present: end-to-end product design and UX research for a fintech ecosystem.
+• **Software Engineer, Metric Tree Labs** (Kochi), May 2024 – Jan 2025: e-commerce, live-streaming and AI-powered platforms.
+• **Full-Stack Developer, TechWyse IT Solutions** (Kochi), Feb 2022 – Mar 2024: CRM, sales and e-commerce web apps with Node.js, Express.js and TypeScript.
 
-• **Starlfinx Fintech Technology PVT Ltd (Chennai, India)** | Jul 2025 — Nov 2025
-UX Designer for Phase 1 fintech ecosystem, user journeys, and MVP feature prioritization (30% scope reduction).
-
-• **Metric Tree Labs Pvt Ltd (Kochi, India)** | May 2024 — Jan 2025
-Software Engineer building user-facing web applications with reusable frontend components, reducing design-to-dev rework by 30%.
-
-• **TechWyse IT Solutions Pvt Ltd (Kochi, India)** | Feb 2022 — Mar 2024
-Full-Stack Developer optimizing frontend architecture, REST APIs, and state management (25% performance boost).`;
+His engineering years mean he designs with technical constraints and feasibility in mind. Want to know how that shows up in his design work?`;
   }
 
-  // 8. Collaboration with Developers & Engineering Alignment
+  // 8. Collaboration with engineers & product teams
   if (
-    clean.includes("collaborate with engineers") ||
-    clean.includes("developer handoff") ||
-    clean.includes("dev handoff") ||
-    clean.includes("work with developers") ||
-    clean.includes("engineering alignment") ||
-    clean.includes("technical background")
+    clean.includes("collaborat") ||
+    clean.includes("engineer") ||
+    clean.includes("handoff") ||
+    clean.includes("hand off") ||
+    clean.includes("stakeholder") ||
+    clean.includes("team")
   ) {
-    return `Having worked professionally as a **Software Engineer** and **Full-Stack Developer**, Avinash approaches engineering collaboration as equal partners:
+    return `Avinash worked as a **Software Engineer** and **Full-Stack Developer** before moving into design, so he speaks the engineering team's language.
 
-1. **Shared Mental Models:** He speaks developers' language—understanding component lifecycles, CSS Box Model, responsive layout engines, and API states (loading, partial, empty, error).
-2. **Design Tokens & System Alignment:** Delivers designs grounded in Figma variables and design tokens that map 1:1 to Tailwind CSS and CSS custom properties.
-3. **Comprehensive Edge Cases:** Documents error boundaries, async latency, rate limits, and zero-state fallbacks before writing a single ticket.
-4. **Measurable Outcomes:** This technical empathy has resulted in a **35% reduction in design-to-development rework** and significantly faster shipping velocity.`;
+• He understands **technical constraints, system workflows and feasibility** early, before designs are final.
+• At Starlfinx he set up **consistent interaction patterns and reusable components**, which simplified design-to-development handoff.
+• He works with product and business stakeholders to **prioritize features** around real user pain points.`;
   }
 
-  // 9. Design Systems & Architecture
+  // 9. Design systems
   if (
     clean.includes("design system") ||
-    clean.includes("tokens") ||
-    clean.includes("component library") ||
-    clean.includes("atomic design") ||
-    clean.includes("figma variables")
+    clean.includes("component") ||
+    clean.includes("consistency") ||
+    clean.includes("pattern library") ||
+    clean.includes("tokens")
   ) {
-    return `Avinash specializes in building scalable, enterprise-grade design systems:
+    return `At Starlfinx, Avinash **established consistent interaction patterns and reusable design components** across several fintech products. That made the experience more consistent for users and **simplified design-to-development handoff** for engineers.
 
-• **Tokenized Foundations:** Color, typography, spacing, elevation, and motion tokens built with semantic Figma variables for effortless light/dark mode and multi-brand support.
-• **Component Architecture:** Modular, composable components built with strict auto-layout, interactive variants, and accessibility standards (WCAG 2.1 AA).
-• **Documentation & Governance:** Clear guidelines for usage, copy, spacing rules, and contribution workflows in Figma and Zeroheight/Storybook.
-• **Proven Impact:** Cut cross-functional design and developer delivery effort by **35%** at Starlfinx.`;
+His developer background helps here: he builds components with how they'll be implemented in mind.`;
   }
 
-  // 10. AI in Design & AI-First Products
+  // 10. AI in design
   if (
-    clean.includes("ai in design") ||
-    clean.includes("generative ai") ||
-    clean.includes("ai tools") ||
+    clean.startsWith("ai ") ||
+    clean.endsWith(" ai") ||
+    clean.includes(" ai ") ||
     clean.includes("artificial intelligence") ||
-    clean.includes("ai first")
+    clean.includes("genai") ||
+    clean.includes("generative") ||
+    clean.includes("claude") ||
+    clean.includes("mcp") ||
+    clean.includes("agentic") ||
+    clean.includes("chatgpt") ||
+    clean.includes("gemini")
   ) {
-    return `Avinash leverages modern AI capabilities to augment human intuition rather than replace it:
+    return `Avinash works with **AI-native and human-in-the-loop workflows**, using tools like **Claude, MCP and agentic AI** alongside Figma and Framer.
 
-1. **Exploratory Ideation:** Utilizing LLMs and diffusion models for rapid moodboarding, variant generation, and edge-case discovery.
-2. **Research Synthesis:** Clustering user feedback, sentiment telemetry, and interview notes to identify latent pain points in hours instead of weeks.
-3. **Conversational & Generative UI:** Designing explainable AI interfaces (such as TrustShield for fraud investigation and real-time portfolio assistants) that prioritize user trust and transparency.
-4. **Tool Proficiency:** Actively works with Claude, ChatGPT, Gemini, Perplexity, Figma AI, Stitch, and Lovable.`;
+He also has hands-on experience with **AI-powered platforms** from his engineering role at Metric Tree Labs. His approach: use AI to speed up research, exploration and validation, while keeping people in control of decisions.`;
   }
 
   // 11. Location / Where is Avinash based / Lives
@@ -680,36 +442,7 @@ Full-Stack Developer optimizing frontend architecture, REST APIs, and state mana
 He also has extensive product experience in India (Chennai and Kochi), making him adept at collaborating across diverse international teams and timezones.`;
   }
 
-  // 11b. General Knowledge: Kerala, India, and Regional Leadership
-  if (
-    clean.includes("chief minister of kerala") ||
-    clean.includes("chief minsiter of kerala") ||
-    clean.includes("cm of kerala") ||
-    clean.includes("pinarayi vijayan")
-  ) {
-    return `The present Chief Minister of Kerala is **Pinarayi Vijayan**, who has been in office since May 2016.
-
-Speaking of regional roots and leadership, Kerala is also where Avinash Shajan completed his Bachelor of Commerce (Kannur University) and began his software engineering journey in Kochi before moving to Dubai to design enterprise fintech products. Would you like to know more about his design background or featured case studies?`;
-  }
-
-  if (
-    clean.includes("prime minister of india") ||
-    clean.includes("pm of india") ||
-    clean.includes("narendra modi")
-  ) {
-    return `The Prime Minister of India is **Narendra Modi**, who has been in office since May 2014.
-
-Speaking of nationwide scale, India has pioneered global standards in digital public infrastructure like UPI. Avinash has designed enterprise payment orchestration flows and digital wallets (such as FinPay and PulsePay) focused on reducing checkout drop-offs. Interested in learning more about his fintech work?`;
-  }
-
-  if (clean.includes("capital of india") || clean.includes("capital of kerala")) {
-    const isKerala = clean.includes("kerala");
-    return isKerala
-      ? `The capital of Kerala is **Thiruvananthapuram** (Trivandrum).`
-      : `The capital of India is **New Delhi**.`;
-  }
-
-  // 12. Contact details / Social Links
+  // 12. Contact
   if (
     clean.includes("contact") ||
     clean.includes("email") ||
@@ -717,38 +450,32 @@ Speaking of nationwide scale, India has pioneered global standards in digital pu
     clean.includes("whatsapp") ||
     clean.includes("reach") ||
     clean.includes("linkedin") ||
-    clean.includes("dribbble") ||
-    clean.includes("medium")
+    clean.includes("call him") ||
+    clean.includes("get in touch") ||
+    clean.includes("website")
   ) {
-    return `You can connect with Avinash directly through these channels:
+    return `You can reach Avinash here:
 
 • **Email:** avinashts1122@gmail.com
-• **Phone / WhatsApp:** +91 7559082108
+• **Phone:** +971 504039349
 • **LinkedIn:** linkedin.com/in/avinashshajan
-• **Medium:** https://medium.com/@avinashts1122
-• **Dribbble:** https://dribbble.com/ux_by_Avinash
-• **WhatsApp Design Community:** https://chat.whatsapp.com/ImUU3eObPso9u1DH3tvk5v
-• **Location:** Dubai, UAE / India`;
+• **Portfolio:** www.avinashshajan.online
+
+He's based in **Dubai, UAE**.`;
   }
 
-  // 13. Tools & Technologies
+  // 13. Tools
   if (
     clean.includes("tool") ||
     clean.includes("software") ||
     clean.includes("figma") ||
+    clean.includes("framer") ||
     clean.includes("stack") ||
-    clean.includes("technolog") ||
-    clean.includes("analytics") ||
-    clean.includes("mixpanel") ||
-    clean.includes("hotjar")
+    clean.includes("technolog")
   ) {
-    return `Avinash actively uses a modern suite of design, product, and engineering tools:
+    return `Avinash's core tools are **Figma** and **Framer**, together with **AI-native and human-in-the-loop workflows** using **Claude, MCP and agentic AI**.
 
-• **Design & Prototyping:** Figma, FigJam, Figma Dev Mode, Adobe XD, Miro, Maze, Zeplin
-• **Analytics & Behavioral Insights:** Google Analytics (GA4), Mixpanel, Hotjar, Microsoft Clarity, Firebase Analytics
-• **Productivity & Agile:** Jira, Confluence, Notion, Slack
-• **Engineering & Prototyping:** React, TypeScript, Tailwind CSS, HTML/CSS, REST APIs
-• **AI Workflows:** Claude, ChatGPT, Gemini, Perplexity, Figma AI, Stitch, Lovable`;
+From his engineering years he also knows **Node.js, Express.js, TypeScript** and database technologies, which helps him design with implementation in mind.`;
   }
 
   // 14. Specific Projects (FinPay, PulsePay, CardX, TrustShield, PayFlow)
@@ -791,25 +518,26 @@ Speaking of nationwide scale, India has pioneered global standards in digital pu
 • **Core Focus:** Progressive disclosure, clear payment-status feedback, and accessible form design to reduce drop-offs.`;
   }
 
-  // 15. Metrics and Measurable Impact
+  // 15. Results & impact
   if (
     clean.includes("metric") ||
     clean.includes("impact") ||
-    clean.includes("results") ||
+    clean.includes("result") ||
+    clean.includes("achievement") ||
+    clean.includes("achieve") ||
     clean.includes("numbers") ||
-    clean.includes("achieve")
+    clean.includes("kpi") ||
+    clean.includes("outcome") ||
+    clean.includes("success")
   ) {
-    return `Avinash connects every design initiative to measurable business outcomes:
+    return `Some measurable results from Avinash's work at Starlfinx:
 
-• **50% reduction in onboarding friction** (onboarding & device setup flows)
-• **35% uplift in user engagement** (customizable widget-based homepage)
-• **45% reduction in payment drop-offs** (streamlined checkout UX)
-• **30% faster task completion time** across core transaction journeys
-• **20% increase in customer retention**
-• **30% increase in conversion** through frictionless payment UX
-• **35% reduction in cross-functional design and dev effort** via design systems
-• **40% reduction in merchant onboarding workflow friction**
-• **30% reduction in MVP development scope** by eliminating scope ambiguity`;
+• **25%** improvement in onboarding completion (registration, verification and KYC)
+• **35%** reduction in task completion time (streamlined payment flows and navigation)
+• **40%** fewer user errors (clearer interfaces, simpler payment flows)
+• **30%** better transaction-tracking task success (clearer payment status and transaction history)
+
+Want to hear how he approached the onboarding redesign?`;
   }
 
   // 16. Automotive / Car / "Where's My Car" queries
@@ -827,22 +555,27 @@ As a product designer based between Dubai and India, his primary focus is on sol
 Would you like to explore his case study on "Where's My Car" or see his fintech design systems?`;
   }
 
-  // 17. Design Process, Methodology & Philosophy
+  // 17. Design process & research
   if (
     clean.includes("process") ||
-    clean.includes("methodolog") ||
+    clean.includes("methodology") ||
     clean.includes("approach") ||
     clean.includes("philosophy") ||
-    clean.includes("how he work") ||
-    clean.includes("how does he design")
+    clean.includes("research") ||
+    clean.includes("usability") ||
+    clean.includes("testing") ||
+    clean.includes("validation") ||
+    clean.includes("how does he design") ||
+    clean.includes("problem solving") ||
+    clean.includes("problem-solving")
   ) {
-    return `Avinash follows a rigorous, outcome-driven design methodology:
+    return `Avinash's process is research-led and focused on simplifying complex workflows:
 
-1. **Discovery & Behavioral Insights:** Deep qualitative research and quantitative behavioral telemetry (Mixpanel, Hotjar, GA4) to identify root friction points.
-2. **Information Architecture & Systems Thinking:** Translating messy product complexity into clean mental models and modular tokenized design systems.
-3. **High-Fidelity Prototyping & Validation:** Rapid prototyping in Figma, continuous usability testing, and cross-functional design reviews.
-4. **Engineering Alignment & Handoff:** Leveraging his background as a software engineer to produce token-backed design specs, cutting design-to-dev rework by 35%.
-5. **Measurable Iteration:** Tracking live metrics post-launch to continually refine conversion and task-completion velocity.`;
+• **Discover:** UX research to find real user pain points and frame the problem.
+• **Prioritize:** weigh feature priorities against business goals with product stakeholders.
+• **Design:** user flows, information architecture, wireframes and prototypes, with clear UX writing.
+• **Validate:** usability testing before and after release. At Starlfinx this cut task completion time by **35%**.
+• **Hand off:** reusable components and consistent patterns so engineers can build it accurately.`;
   }
 
   // 18. Mentorship, 1:1 Sessions & Consultation
@@ -858,7 +591,7 @@ Would you like to explore his case study on "Where's My Car" or see his fintech 
 
 • **Portfolio Reviews & Feedback:** Deep dive into case studies, storytelling, and hiring positioning.
 • **Product Strategy & Design Systems:** Structuring scalable design systems and token architecture.
-• **Career Growth & Interview Prep:** Guidance for transitioning into Senior Product Designer roles and navigating cross-functional team dynamics.
+• **Career Growth & Interview Prep:** Guidance for growing into product design roles and navigating cross-functional team dynamics.
 
 You can book a session directly through the **Book a Session** tab on his portfolio or reach out via email at avinashts1122@gmail.com!`;
   }
@@ -879,83 +612,12 @@ You can book a session directly through the **Book a Session** tab on his portfo
 • **Community Mentorship:** Running active discussions on design systems, typography, and UX best practices in his WhatsApp design community.`;
   }
 
-  // 20. Design Thinking, UX Research & Usability Heuristics
-  if (
-    clean.includes("design thinking") ||
-    clean.includes("ux vs ui") ||
-    clean.includes("ui vs ux") ||
-    clean.includes("usability") ||
-    clean.includes("heuristic") ||
-    clean.includes("nielsen") ||
-    clean.includes("user research") ||
-    clean.includes("accessibility") ||
-    clean.includes("wcag") ||
-    clean.includes("user testing") ||
-    clean.includes("journey map")
-  ) {
-    return `Avinash applies a rigorous, human-centered product design process:
-
-• **UX Research & Behavioral Mapping:** He leads user interviews, field research, and behavioral journey mapping to uncover core friction points before designing solutions.
-• **Usability Heuristics:** Guided by Nielsen's 10 Usability Heuristics—such as visibility of system status, error prevention, and recognition over recall—to minimize user cognitive load.
-• **Accessibility (WCAG 2.1 AA):** Ensures inclusive design with high-contrast typography, accessible touch targets, and clear state communication.
-• **Continuous Validation:** Conducts usability testing sessions and rapid prototyping in Figma to validate flows before engineering handoff.
-
-His approach connects user research directly to business outcomes, achieving a 50% drop in onboarding friction and 30% faster task completion.`;
-  }
-
-  // 21. Frontend Development, Technical Feasibility & Design Tokens
-  if (
-    clean.includes("react") ||
-    clean.includes("typescript") ||
-    clean.includes("javascript") ||
-    clean.includes("frontend") ||
-    clean.includes("backend") ||
-    clean.includes("coding") ||
-    clean.includes("code") ||
-    clean.includes("api") ||
-    clean.includes("css") ||
-    clean.includes("html") ||
-    clean.includes("developer")
-  ) {
-    return `Because Avinash began his career as a **Software Engineer** (Metric Tree Labs) and **Full-Stack Developer** (TechWyse IT Solutions), he bridges design and engineering seamlessly:
-
-• **Technical Empathy:** Understands component architecture, DOM performance, CSS box model constraints, state management, and REST APIs.
-• **Design Tokens:** Architects tokenized component libraries in Figma that map 1:1 with frontend code (React, TypeScript, Tailwind CSS).
-• **Developer Handoff:** Provides complete edge cases, loading states, error boundaries, and acceptance criteria—achieving a **30% reduction in design-to-development gaps** and **25% less rework**.
-
-Engineers consider him a trusted design partner because his designs are technically feasible, scalable, and optimized for real-world implementation.`;
-  }
-
-  // 22. AI in Design Workflows & Intelligent Products
-  if (
-    clean.includes("ai") ||
-    clean.includes("artificial intelligence") ||
-    clean.includes("machine learning") ||
-    clean.includes("chatgpt") ||
-    clean.includes("claude") ||
-    clean.includes("gemini") ||
-    clean.includes("generative")
-  ) {
-    return `Avinash specializes in AI-first product design and integrating AI into modern design workflows:
-
-• **AI Product Experiences:** In **TrustShield**, he designed an AI-powered fraud detection interface featuring explainable risk scores, alert prioritization, and automated triage that reduced investigation times by 30–45%.
-• **Workflow Acceleration:** Leverages AI tools (Figma AI, Claude, Gemini, Stitch) for rapid ideation, copy variation, user flow synthesis, and edge-case discovery.
-• **Human-in-the-Loop UX:** Designs transparent, explainable interactions that build user trust rather than treating AI as a black box.
-
-He views AI as a core capability that transforms user workflows rather than just an isolated feature.`;
-  }
-
-  // 23. Dynamic Responder for Any User Input grounded in Avinash's Skills and Role
-  const words = clean.split(" ").filter((w) => w.length > 2);
-  const topicFocus = words.slice(0, 4).join(" ") || "this topic";
-
-  return `Regarding ${topicFocus}:
-
-Avinash Shajan approaches digital products through the lens of a **Senior Product Designer & Enterprise UX Specialist**. With 5+ years of experience across fintech ecosystems, enterprise SaaS, and AI-first platforms:
-
-• **Role & Expertise:** Leads end-to-end UX strategy at Starlfinx Fintech Technology in Dubai and Chennai, delivering high-impact payment gateways (PayFlow), digital wallets (FinPay), payment orchestration (PulsePay), and fraud prevention (TrustShield).
-• **Core Skills:** Systems thinking, complex workflow simplification, user research, rapid Figma prototyping, scalable token-based design systems, and close engineering alignment.
-• **Measurable Impact:** Consistently delivers verified business results, including a **50% reduction in onboarding friction**, **35% user engagement boost**, and **45% fewer payment drop-offs**.
-
-Would you like to explore how he solves specific product design challenges, review his featured case studies, or ask about his experience and technical background?`;
+  // 23. Anything else. Without a live AI connection we can't answer general-knowledge questions,
+  // so say so honestly and bridge to Avinash in the same friendly style the AI uses.
+  const bridges = [
+    "Great question! I can't look that one up right now, but here's something I do know: Avinash has spent 5+ years building digital products, and at Starlfinx he improved onboarding completion by **25%**. Want to hear how he did it?",
+    "Ooh, interesting one! That's outside what I can answer at the moment, but I can tell you Avinash went from full-stack developer to product designer, which is why engineers love his handoffs. Curious about his design process?",
+    "Fun question! I can't fetch that right now, but speaking of impressive things: Avinash's clearer payment flows at Starlfinx cut user errors by **40%**. Want the story behind it?",
+  ];
+  return bridges[clean.length % bridges.length];
 }

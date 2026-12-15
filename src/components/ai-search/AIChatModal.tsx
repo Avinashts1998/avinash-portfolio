@@ -6,7 +6,7 @@ import { useScrollLock } from "../../hooks/useScrollLock";
 import { dataStore, Project } from "../../utils/dataStore";
 import { projectService } from "../../services/projectService";
 import { getOptimizedImageUrl } from "../../utils/imagekit";
-import { getFeederAnswerDetails, findFeederAnswer, generateGroundedResumeAnswer } from "../../utils/aiKnowledge";
+import { findFeederAnswer, generateGroundedResumeAnswer } from "../../utils/aiKnowledge";
 
 function AISparkleIcon({ size = 16, className = "" }: { size?: number; className?: string }) {
   return (
@@ -32,7 +32,7 @@ interface AIChatModalProps {
 }
 
 const SUGGESTED_PROMPTS = [
-  "Why should we hire him for a Senior Product Designer role?",
+  "Why should we hire him for a Product Designer role?",
   "What kind of designer is he and what are his core strengths?",
   "Can you summarize his experience at Starlfinx Fintech and key contributions?",
   "Show me his most impactful projects and what he achieved.",
@@ -369,83 +369,8 @@ export default function AIChatModal({ isOpen, onClose, initialQuery = "" }: AICh
       predefinedTimeoutRef.current = null;
     }
 
-    const feederMatch = getFeederAnswerDetails(queryText);
-    if (feederMatch) {
-      setIsLoading(true);
-
-      predefinedTimeoutRef.current = setTimeout(() => {
-        setIsLoading(false);
-        predefinedTimeoutRef.current = null;
-
-        const aiMessageId = (Date.now() + 1).toString();
-        const fullAnswer = feederMatch.answer;
-        const allLines = fullAnswer.split("\n");
-
-        let currentLineIdx = 0;
-        let initialChunk = allLines[0] || "";
-        currentLineIdx = 1;
-        while (currentLineIdx < allLines.length && initialChunk.trim() === "") {
-          initialChunk += "\n" + allLines[currentLineIdx];
-          currentLineIdx++;
-        }
-
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: aiMessageId,
-            sender: "ai",
-            text: initialChunk,
-            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          },
-        ]);
-
-        if (currentLineIdx >= allLines.length) {
-          return;
-        }
-
-        let accumulatedText = initialChunk;
-
-        if (streamingIntervalRef.current) {
-          clearInterval(streamingIntervalRef.current);
-        }
-
-        streamingIntervalRef.current = setInterval(() => {
-          if (currentLineIdx >= allLines.length) {
-            if (streamingIntervalRef.current) {
-              clearInterval(streamingIntervalRef.current);
-              streamingIntervalRef.current = null;
-            }
-            return;
-          }
-
-          let nextChunk = allLines[currentLineIdx];
-          currentLineIdx++;
-
-          while (currentLineIdx < allLines.length && nextChunk.trim() === "") {
-            nextChunk += "\n" + allLines[currentLineIdx];
-            currentLineIdx++;
-          }
-
-          accumulatedText += "\n" + nextChunk;
-
-          setMessages((prev) =>
-            prev.map((msg) =>
-              msg.id === aiMessageId ? { ...msg, text: accumulatedText } : msg
-            )
-          );
-
-          if (currentLineIdx >= allLines.length) {
-            if (streamingIntervalRef.current) {
-              clearInterval(streamingIntervalRef.current);
-              streamingIntervalRef.current = null;
-            }
-          }
-        }, 70);
-      }, feederMatch.durationMs);
-
-      return;
-    }
-
+    // Every question, predefined ones included, goes to the AI (the server gives it the
+    // approved answer as reference). The local answers below are only the offline fallback.
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
@@ -454,7 +379,7 @@ export default function AIChatModal({ isOpen, onClose, initialQuery = "" }: AICh
     const minThinkingPromise = new Promise<void>((resolve) => setTimeout(resolve, 1800));
 
     try {
-      const historyPayload = messages.map((m) => ({
+      const historyPayload = messages.slice(-10).map((m) => ({
         sender: m.sender,
         text: m.text,
       }));
@@ -495,7 +420,7 @@ export default function AIChatModal({ isOpen, onClose, initialQuery = "" }: AICh
       // offline, or local Vite dev without Node server), seamlessly synthesize an intelligent answer grounded
       // in Avinash's verified portfolio and resume data!
       if (!fullReply) {
-        fullReply = generateGroundedResumeAnswer(queryText);
+        fullReply = (findFeederAnswer(queryText) || generateGroundedResumeAnswer(queryText));
       }
 
       setMessages((prev) => [
@@ -520,7 +445,7 @@ export default function AIChatModal({ isOpen, onClose, initialQuery = "" }: AICh
         ]);
       } else {
         // Even in unexpected errors, synthesize grounded response seamlessly
-        const fallbackAnswer = generateGroundedResumeAnswer(queryText);
+        const fallbackAnswer = (findFeederAnswer(queryText) || generateGroundedResumeAnswer(queryText));
         setMessages((prev) => [
           ...prev,
           {
@@ -602,7 +527,7 @@ export default function AIChatModal({ isOpen, onClose, initialQuery = "" }: AICh
                   How can I help you explore Avinash's work?
                 </h3>
                 <p className="text-xs sm:text-sm text-[var(--ink-soft)] leading-relaxed">
-                  Ask me anything about his experience as a Senior Product Designer, design systems expertise, or featured project case studies.
+                  Ask me anything about his experience as a Product Designer, design systems expertise, or featured project case studies.
                 </p>
               </div>
             </div>

@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import Icons8AIIcon from "../icons/Icons8AIIcon";
-import { motion, AnimatePresence, LayoutGroup } from "motion/react";
+import { motion, AnimatePresence } from "motion/react";
+import { useSlidingPill } from "./useSlidingPill";
 import { useResumeModal } from "../../context/ResumeModalContext";
 import { isAdminAuthenticated } from "../../utils/auth";
 import { useProfilePicture } from "../../hooks/useProfilePicture";
@@ -176,6 +177,23 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
   // Sticky header & bottom floating capsule scroll behavior
   const [isScrolled, setIsScrolled] = useState(false);
   const [isNavVisible, setIsNavVisible] = useState(true);
+
+  // Live mirrors of state/route for the single, long-lived scroll listener below
+  // (so it never has to unsubscribe/resubscribe when these change).
+  const scrollStateRef = useRef({
+    pathname: location.pathname,
+    showSuggestions,
+    isInputFocused,
+    isProjectViewPage,
+    isArticleOrProjectPage,
+  });
+  scrollStateRef.current = {
+    pathname: location.pathname,
+    showSuggestions,
+    isInputFocused,
+    isProjectViewPage,
+    isArticleOrProjectPage,
+  };
   const lastScrollYRef = React.useRef(0);
   const isRouteTransitioningRef = React.useRef(false);
 
@@ -266,6 +284,8 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
       const scrollY = Math.max(0, lenis ? lenis.scroll : window.scrollY);
       setIsScrolled(scrollY > 8);
 
+      const { showSuggestions, isInputFocused, pathname, isProjectViewPage, isArticleOrProjectPage } =
+        scrollStateRef.current;
       if (showSuggestions || isInputFocused) {
         setIsNavVisible(true);
         accumulatedDelta = 0;
@@ -321,7 +341,7 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
       accumulatedDelta += diff;
 
       const isMobile = typeof window !== "undefined" && window.innerWidth <= 768;
-      const isProjectDetailPage = isProjectViewPage || location.pathname.startsWith("/project/");
+      const isProjectDetailPage = isProjectViewPage || pathname.startsWith("/project/");
 
       if (!isMobile && isProjectDetailPage) {
         // Desktop view on project detail page:
@@ -365,7 +385,8 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
     // If mouse moves near the bottom edge of the screen on desktop, reveal the navbar
     // (Except on project detail pages or when hovering over/near the "Go to top" chip)
     const performMouseMoveCheck = (e: MouseEvent) => {
-      const isProjectDetailPage = isProjectViewPage || location.pathname.startsWith("/project/");
+      const { pathname, isProjectViewPage } = scrollStateRef.current;
+      const isProjectDetailPage = isProjectViewPage || pathname.startsWith("/project/");
       if (isProjectDetailPage) {
         // On project detail pages, navbar must ONLY come back on scroll up, never on hover
         return;
@@ -393,26 +414,23 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
     };
 
     performScrollCheck();
+    // Lenis scrolls the real window, so the native scroll event covers both smooth and native scrolling.
     window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("lenis-scroll", handleScroll, { passive: true });
-    window.addEventListener("lenis-ready", handleScroll, { passive: true });
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
-    window.addEventListener("resize", updateNavbarOffset);
+    window.addEventListener("resize", updateNavbarOffset, { passive: true });
+    window.addEventListener("portfolio_nav_recheck", handleScroll);
 
-    const lenis = getLenis();
-    if (lenis) {
-      lenis.on("scroll", handleScroll);
-    }
     return () => {
       window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("lenis-scroll", handleScroll);
-      window.removeEventListener("lenis-ready", handleScroll);
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("resize", updateNavbarOffset);
-      if (lenis) {
-        lenis.off("scroll", handleScroll);
-      }
+      window.removeEventListener("portfolio_nav_recheck", handleScroll);
     };
+  }, []);
+
+  // Re-evaluate visibility when the route or search state changes (without resubscribing)
+  useEffect(() => {
+    window.dispatchEvent(new Event("portfolio_nav_recheck"));
   }, [location.pathname, showSuggestions, isInputFocused]);
 
   // Handle Escape key to close the dropdown/overlay
@@ -482,6 +500,9 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
     }
     return location.pathname === path;
   };
+
+  const activeLinkPath = links.find((link) => isLinkActive(link.path))?.path ?? null;
+  const desktopNav = useSlidingPill(activeLinkPath, { reducedMotion: prefersReducedMotion });
 
   const handleQueryChange = (val: string) => {
     setQuery(val);
@@ -720,13 +741,13 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
           isHomePage && !isScrolled
             ? "max-[768px]:bg-transparent max-[768px]:backdrop-blur-none"
             : "max-[768px]:bg-[var(--bg)]/95 max-[768px]:backdrop-blur-xl"
-        } border-none shadow-none min-[769px]:pointer-events-none max-[768px]:pointer-events-auto transition-all duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        } border-none shadow-none min-[769px]:pointer-events-none max-[768px]:pointer-events-auto transition-[transform,background-color] duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
           isArticleOrProjectPage && !isMobileNavVisible && !showSuggestions && !isInputFocused
             ? "max-[768px]:-translate-y-full max-[768px]:pointer-events-none"
             : "max-[768px]:translate-y-0"
         }`}
       >
-      <div className={`relative ${showSuggestions ? "z-[100]" : "z-30"} w-full flex items-center justify-center gap-2 sm:gap-2.5 min-[769px]:fixed min-[769px]:bottom-6 min-[769px]:left-1/2 min-[769px]:-translate-x-1/2 min-[769px]:w-auto min-[769px]:z-[100] max-[768px]:w-full max-[768px]:max-w-[1150px] max-[768px]:mx-auto max-[768px]:px-4 max-[768px]:py-2.5 sm:max-[768px]:py-3 max-[768px]:pointer-events-auto transition-all ${
+      <div className={`relative ${showSuggestions ? "z-[100]" : "z-30"} w-full flex items-center justify-center gap-2 sm:gap-2.5 min-[769px]:fixed min-[769px]:bottom-6 min-[769px]:left-1/2 min-[769px]:-translate-x-1/2 min-[769px]:w-auto min-[769px]:z-[100] max-[768px]:w-full max-[768px]:max-w-[1150px] max-[768px]:mx-auto max-[768px]:px-4 max-[768px]:py-2.5 sm:max-[768px]:py-3 max-[768px]:pointer-events-auto transition-[transform,opacity] ${
         isSlowReturn
           ? "duration-[750ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
           : "duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
@@ -870,108 +891,83 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
           {/* Right Container: Desktop Nav Links (Icons only) and Flippable Resume Button */}
           <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0 pr-1 sm:pr-1.5">
             {/* Desktop Navigation Links - Active menu shows name, inactive shows only icon with synchronized GPU sliding pill */}
-            <LayoutGroup id="desktop-navbar">
-              <nav className="hidden min-[769px]:flex items-center gap-1 pl-1 pr-1 isolate relative touch-manipulation">
-                {links.map((link) => {
-                  const Icon = link.icon;
-                  const isActive = isLinkActive(link.path);
-                  const navSpring = prefersReducedMotion
-                    ? { duration: 0 }
-                    : {
-                        type: "spring" as const,
-                        stiffness: 460,
-                        damping: 36,
-                        mass: 0.55,
-                      };
+            <nav
+              ref={desktopNav.containerRef as React.RefObject<HTMLElement>}
+              className="hidden min-[769px]:flex items-center gap-1 pl-1 pr-1 isolate relative touch-manipulation"
+            >
+              {/* Single sliding pill: positioned from layout offsets, so it never jumps while the bar moves */}
+              <div
+                ref={desktopNav.pillRef}
+                aria-hidden="true"
+                className="absolute left-0 top-0 h-[36px] rounded-full bg-black/[0.05] dark:bg-white/[0.08] pointer-events-none opacity-0 transition-opacity duration-150"
+                style={{ width: 0 }}
+              />
+              {links.map((link) => {
+                const Icon = link.icon;
+                const isActive = isLinkActive(link.path);
 
-                  return (
-                    <motion.div
-                      key={link.path}
-                      layout
-                      transition={navSpring}
-                      className="relative"
-                    >
-                      <NavLink
-                        to={link.path}
-                        end={link.path === "/"}
-                        onMouseEnter={() => prewarmRoute(link.path)}
-                        onFocus={() => prewarmRoute(link.path)}
-                        onPointerDown={() => prewarmRoute(link.path)}
-                        onClick={(e) => handleNavClick(link.path, e)}
-                        title={link.name}
-                        aria-label={link.name}
-                        className={`relative min-w-[36px] h-[36px] px-2.5 rounded-full flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600 cursor-pointer select-none group transition-colors duration-150 active:scale-[0.97] touch-manipulation ${
-                          isActive
-                            ? "text-neutral-950 dark:text-white"
-                            : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 hover:bg-black/[0.025] dark:hover:bg-white/[0.04]"
-                        }`}
-                      >
-                        {/* Active Sliding Pill Indicator - GPU-synchronized with label & sibling positions */}
-                        {isActive && (
-                          <motion.div
-                            layoutId="desktop-navbar-active-pill"
-                            className="absolute inset-0 rounded-full bg-black/[0.05] dark:bg-white/[0.08] pointer-events-none transform-gpu will-change-transform"
-                            style={{ borderRadius: 9999 }}
-                            transition={navSpring}
+                return (
+                  <NavLink
+                    key={link.path}
+                    to={link.path}
+                    end={link.path === "/"}
+                    data-nav-active={isActive ? "true" : undefined}
+                    onMouseEnter={() => prewarmRoute(link.path)}
+                    onFocus={() => prewarmRoute(link.path)}
+                    onPointerDown={() => prewarmRoute(link.path)}
+                    onClick={(e) => handleNavClick(link.path, e)}
+                    title={link.name}
+                    aria-label={link.name}
+                    className={`relative z-10 min-w-[36px] h-[36px] px-2.5 rounded-full flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600 cursor-pointer select-none group transition-colors duration-150 active:scale-[0.97] touch-manipulation ${
+                      isActive
+                        ? "text-neutral-950 dark:text-white"
+                        : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 hover:bg-black/[0.025] dark:hover:bg-white/[0.04]"
+                    }`}
+                  >
+                    <span className="flex items-center justify-center h-full pointer-events-none select-none">
+                      <span className="shrink-0 flex items-center justify-center">
+                        {link.isProfile ? (
+                          <span className={`block shrink-0 w-[26px] h-[26px] rounded-full overflow-hidden transition-[opacity,box-shadow] duration-200 ${
+                            isActive
+                              ? "ring-1.5 ring-neutral-900/25 dark:ring-white/40 shadow-xs"
+                              : "ring-1 ring-black/10 dark:ring-white/20 opacity-90 group-hover:opacity-100 shadow-xs"
+                          }`}>
+                            <img
+                              src={profileImgUrl}
+                              alt="About Avinash"
+                              className="w-full h-full object-cover object-center select-none"
+                              loading="eager"
+                              decoding="async"
+                              width={26}
+                              height={26}
+                            />
+                          </span>
+                        ) : (
+                          <Icon
+                            size={15}
+                            strokeWidth={isActive ? 2.2 : 1.8}
+                            className="shrink-0 transition-colors duration-150"
                           />
                         )}
+                      </span>
 
-                        <div className="relative z-10 flex items-center justify-center h-full pointer-events-none select-none">
-                          <motion.div
-                            layout="position"
-                            transition={navSpring}
-                            className="shrink-0 flex items-center justify-center"
-                          >
-                            {link.isProfile ? (
-                              <div className={`shrink-0 w-[26px] h-[26px] rounded-full overflow-hidden transition-all duration-200 ${
-                                isActive
-                                  ? "ring-1.5 ring-neutral-900/25 dark:ring-white/40 shadow-xs"
-                                  : "ring-1 ring-black/10 dark:ring-white/20 opacity-90 group-hover:opacity-100 shadow-xs"
-                              }`}>
-                                <img
-                                  src={profileImgUrl}
-                                  alt="About Avinash"
-                                  className="w-full h-full object-cover object-center select-none"
-                                  loading="eager"
-                                  decoding="sync"
-                                />
-                              </div>
-                            ) : (
-                              <Icon
-                                size={15}
-                                strokeWidth={isActive ? 2.2 : 1.8}
-                                className="shrink-0 transition-colors duration-150"
-                              />
-                            )}
-                          </motion.div>
-
-                          {/* Menu Name: Displayed only for active menu item with zero CSS max-width reflow jitter */}
-                          <AnimatePresence initial={false} mode="popLayout">
-                            {isActive && (
-                              <motion.span
-                                key={`${link.path}-label`}
-                                layout="position"
-                                initial={prefersReducedMotion ? false : { opacity: 0, x: -4 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -4 }}
-                                transition={
-                                  prefersReducedMotion
-                                    ? { duration: 0 }
-                                    : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }
-                                }
-                                className="inline-block ml-1.5 text-[13px] font-sans font-medium tracking-tight whitespace-nowrap select-none"
-                              >
-                                {link.name}
-                              </motion.span>
-                            )}
-                          </AnimatePresence>
-                        </div>
-                      </NavLink>
-                    </motion.div>
-                  );
-                })}
-              </nav>
-            </LayoutGroup>
+                      {/* Label: width animates via CSS grid (0fr -> 1fr), neighbours glide along naturally */}
+                      <span
+                        className="nav-label-collapse"
+                        data-open={isActive ? "true" : "false"}
+                        aria-hidden={!isActive}
+                      >
+                        <span className="overflow-hidden min-w-0">
+                          <span className="block pl-1.5 text-[13px] font-sans font-medium tracking-tight whitespace-nowrap select-none">
+                            {link.name}
+                          </span>
+                        </span>
+                      </span>
+                    </span>
+                  </NavLink>
+                );
+              })}
+            </nav>
 
             {/* Flippable Resume / Admin Login Button */}
             <FlippableResumeButton onOpenResume={openResume} />
@@ -998,7 +994,7 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
                   
                   <div className="flex flex-col gap-2 sm:gap-3.5 pb-3 sm:pb-5">
                     {[
-                      "Why should we hire him for a senior product design role?",
+                      "Why should we hire him for a Product Designer role?",
                       "What kind of designer is he and what are his core strengths?",
                       "Can you summarize his experience at Starlfinx Fintech and key contributions?",
                     ].map((suggestion, index) => (

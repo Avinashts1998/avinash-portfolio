@@ -17,7 +17,7 @@ import {
 import { dataStore, Project } from "../utils/dataStore";
 import { projectService } from "../services/projectService";
 import { getOptimizedImageUrl } from "../utils/imagekit";
-import { getFeederAnswerDetails, findFeederAnswer, generateGroundedResumeAnswer } from "../utils/aiKnowledge";
+import { findFeederAnswer, generateGroundedResumeAnswer } from "../utils/aiKnowledge";
 import { goBackSmart } from "../utils/navigationHistory";
 
 interface Message {
@@ -44,7 +44,7 @@ function getDynamicSuggestions(query: string): string[] {
 
   if (q.includes("hire") || q.includes("senior") || q.includes("role") || q.includes("fit")) {
     return [
-      "Why should we hire him for a Senior Product Designer role?",
+      "Why should we hire him for a Product Designer role?",
       "What kind of designer is he and what are his core strengths?",
       "Can you summarize his experience at Starlfinx Fintech and key contributions?",
       "How does he collaborate with engineers and product teams?",
@@ -56,7 +56,7 @@ function getDynamicSuggestions(query: string): string[] {
     return [
       "What kind of designer is he and what are his core strengths?",
       "How does he approach problem-solving and product thinking?",
-      "Why should we hire him for a Senior Product Designer role?",
+      "Why should we hire him for a Product Designer role?",
       "Show me his most impactful projects and what he achieved.",
       "How does he collaborate with engineers and product teams?",
     ];
@@ -68,12 +68,12 @@ function getDynamicSuggestions(query: string): string[] {
       "Can you summarize his experience at Starlfinx Fintech and key contributions?",
       "What is his experience with AI in design workflows and products?",
       "How does he approach problem-solving and product thinking?",
-      "Why should we hire him for a Senior Product Designer role?",
+      "Why should we hire him for a Product Designer role?",
     ];
   }
 
   return [
-    "Why should we hire him for a Senior Product Designer role?",
+    "Why should we hire him for a Product Designer role?",
     "What kind of designer is he and what are his core strengths?",
     "Can you summarize his experience at Starlfinx Fintech and key contributions?",
     "Show me his most impactful projects and what he achieved.",
@@ -87,11 +87,29 @@ function getDynamicSuggestions(query: string): string[] {
 function getNutshellHeadline(query: string, replyText?: string): { lead: string; highlight: string; trail: string } {
   const q = (query || "").toLowerCase();
 
+  // Q2: what kind of designer / core strengths
+  if (q.includes("kind of designer") || q.includes("strength")) {
+    return {
+      lead: "A product designer with ",
+      highlight: "end-to-end ownership",
+      trail: " and a strong technical foundation.",
+    };
+  }
+
+  // Q3: Starlfinx experience
+  if (q.includes("starlfinx")) {
+    return {
+      lead: "Fintech product design at ",
+      highlight: "Starlfinx",
+      trail: ", lifting onboarding completion by 25% and cutting user errors by 40%.",
+    };
+  }
+
   if (q.includes("experience") || q.includes("contribution") || q.includes("adobe") || q.includes("summary")) {
     return {
       lead: "Avinash's ",
       highlight: "impactful",
-      trail: " contributions include designing flagship enterprise products, token-driven design systems, and enhancing onboarding.",
+      trail: " work spans payments, wallets, onboarding and KYC across a growing fintech ecosystem.",
     };
   }
 
@@ -107,7 +125,7 @@ function getNutshellHeadline(query: string, replyText?: string): { lead: string;
     return {
       lead: "Avinash's proven ",
       highlight: "experience",
-      trail: " and ownership make him the top choice for senior product design roles.",
+      trail: " and ownership make him a strong choice for product design roles.",
     };
   }
 
@@ -130,7 +148,7 @@ function getNutshellHeadline(query: string, replyText?: string): { lead: string;
   return {
     lead: "Avinash's proven ",
     highlight: "experience",
-    trail: " and ownership make him the top choice for senior product design roles.",
+    trail: " and ownership make him a strong choice for product design roles.",
   };
 }
 
@@ -146,6 +164,26 @@ interface HeadlineLine {
 function getNutshellLines(query: string, _replyText?: string): HeadlineLine[] {
   const q = (query || "").toLowerCase();
 
+  // Q2: what kind of designer / core strengths
+  if (q.includes("kind of designer") || q.includes("strength")) {
+    return [
+      { parts: [{ text: "A product designer with" }] },
+      { parts: [{ text: "end-to-end ownership", isHighlight: true }] },
+      { parts: [{ text: "and a strong technical" }] },
+      { parts: [{ text: "foundation." }] },
+    ];
+  }
+
+  // Q3: Starlfinx experience
+  if (q.includes("starlfinx")) {
+    return [
+      { parts: [{ text: "Fintech product design at" }] },
+      { parts: [{ text: "Starlfinx", isHighlight: true }, { text: " in Dubai, lifting" }] },
+      { parts: [{ text: "onboarding completion by 25%" }] },
+      { parts: [{ text: "and cutting user errors by 40%." }] },
+    ];
+  }
+
   if (q.includes("system") || q.includes("token") || q.includes("ai") || q.includes("workflow")) {
     return [
       { parts: [{ text: "Architecting " }, { text: "scalable systems", isHighlight: true }] },
@@ -158,9 +196,9 @@ function getNutshellLines(query: string, _replyText?: string): HeadlineLine[] {
   if (q.includes("impact") || q.includes("experience") || q.includes("contribution") || q.includes("adobe") || q.includes("summary")) {
     return [
       { parts: [{ text: "Avinash's " }, { text: "impactful", isHighlight: true }, { text: " work" }] },
-      { parts: [{ text: "spans flagship enterprise apps," }] },
-      { parts: [{ text: "token-driven design systems," }] },
-      { parts: [{ text: "and high-growth products." }] },
+      { parts: [{ text: "spans payments, wallets," }] },
+      { parts: [{ text: "onboarding and KYC across" }] },
+      { parts: [{ text: "a growing fintech ecosystem." }] },
     ];
   }
 
@@ -186,25 +224,25 @@ function getNutshellLines(query: string, _replyText?: string): HeadlineLine[] {
     return [
       { parts: [{ text: "Bridging product vision with" }] },
       { parts: [{ text: "engineering execution", isHighlight: true }, { text: " and craft," }] },
-      { parts: [{ text: "reducing dev rework by 25%" }] },
-      { parts: [{ text: "and handoff gaps by 30%." }] },
+      { parts: [{ text: "with reusable components" }] },
+      { parts: [{ text: "that simplify developer handoff." }] },
     ];
   }
 
   if (q.includes("starlfinx") || q.includes("fintech") || q.includes("payflow") || q.includes("finpay") || q.includes("cardx") || q.includes("trustshield") || q.includes("pulsepay")) {
     return [
       { parts: [{ text: "Fintech product design at" }] },
-      { parts: [{ text: "Starlfinx Technologies", isHighlight: true }, { text: " in Dubai," }] },
-      { parts: [{ text: "slashing payment drop-offs by 45%" }] },
-      { parts: [{ text: "and onboarding friction by 50%." }] },
+      { parts: [{ text: "Starlfinx Fintech", isHighlight: true }, { text: " in Dubai," }] },
+      { parts: [{ text: "lifting onboarding completion by 25%" }] },
+      { parts: [{ text: "and cutting user errors by 40%." }] },
     ];
   }
 
-  // Default / Senior role
+  // Default / hiring question
   return [
     { parts: [{ text: "Avinash's proven " }, { text: "experience", isHighlight: true }] },
     { parts: [{ text: "and ownership make him" }] },
-    { parts: [{ text: "the top choice for senior" }] },
+    { parts: [{ text: "a strong choice for" }] },
     { parts: [{ text: "product design roles." }] },
   ];
 }
@@ -405,7 +443,6 @@ export default function AskAI() {
   const completedQueriesRef = useRef<Set<string>>(new Set());
   const streamingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const predefinedTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const initialQueryProcessedRef = useRef<string | null>(null);
 
   // Directly attach non-passive wheel listener with stopPropagation on the scrollable container
   // This completely insulates the conversation stream from any outer window/Lenis listeners
@@ -521,104 +558,8 @@ export default function AskAI() {
     isUserScrolledUpRef.current = false;
     setIsLoading(true);
 
-    // Direct client lookup for authoritative questions from /src/feeders/ai-feeder-predata.tsx
-    const feederMatch = getFeederAnswerDetails(queryText);
-    if (feederMatch) {
-      setIsLoading(true);
-      setIsStreaming(false);
-
-      if (predefinedTimeoutRef.current) {
-        clearTimeout(predefinedTimeoutRef.current);
-      }
-
-      // Predefined Q&A simulated reasoning: up to 5s, distinct for each question
-      predefinedTimeoutRef.current = setTimeout(() => {
-        setIsLoading(false);
-        predefinedTimeoutRef.current = null;
-
-        const aiMessageId = (Date.now() + 1).toString();
-        const fullAnswer = feederMatch.answer;
-        const allLines = fullAnswer.split("\n");
-
-        // Grab first non-empty block/line to start
-        let currentLineIdx = 0;
-        let initialChunk = allLines[0] || "";
-        currentLineIdx = 1;
-        while (currentLineIdx < allLines.length && initialChunk.trim() === "") {
-          initialChunk += "\n" + allLines[currentLineIdx];
-          currentLineIdx++;
-        }
-
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: aiMessageId,
-            sender: "ai",
-            text: initialChunk,
-            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          },
-        ]);
-
-        if (currentLineIdx >= allLines.length) {
-          setIsStreaming(false);
-          activeFetchQueryRef.current = null;
-          return;
-        }
-
-        setIsStreaming(true);
-        let accumulatedText = initialChunk;
-
-        if (streamingIntervalRef.current) {
-          clearInterval(streamingIntervalRef.current);
-        }
-
-        streamingIntervalRef.current = setInterval(() => {
-          if (currentLineIdx >= allLines.length) {
-            if (streamingIntervalRef.current) {
-              clearInterval(streamingIntervalRef.current);
-              streamingIntervalRef.current = null;
-            }
-            setIsStreaming(false);
-            activeFetchQueryRef.current = null;
-            return;
-          }
-
-          let nextChunk = allLines[currentLineIdx];
-          currentLineIdx++;
-
-          // Grab any consecutive empty lines with the next line so pauses don't stall
-          while (currentLineIdx < allLines.length && nextChunk.trim() === "") {
-            nextChunk += "\n" + allLines[currentLineIdx];
-            currentLineIdx++;
-          }
-
-          accumulatedText += "\n" + nextChunk;
-
-          setMessages((prev) =>
-            prev.map((msg) =>
-              msg.id === aiMessageId ? { ...msg, text: accumulatedText } : msg
-            )
-          );
-
-          if (chatScrollContainerRef.current && !isUserScrolledUpRef.current) {
-            const el = chatScrollContainerRef.current;
-            el.scrollTop = el.scrollHeight;
-          }
-
-          if (currentLineIdx >= allLines.length) {
-            if (streamingIntervalRef.current) {
-              clearInterval(streamingIntervalRef.current);
-              streamingIntervalRef.current = null;
-            }
-            setIsStreaming(false);
-            activeFetchQueryRef.current = null;
-          }
-        }, 70);
-      }, feederMatch.durationMs);
-
-      return;
-    }
-
+    // Every question, predefined ones included, goes to the AI (the server gives it the
+    // approved answer as reference). The local answers below are only the offline fallback.
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
@@ -627,7 +568,7 @@ export default function AskAI() {
     const minThinkingPromise = new Promise<void>((resolve) => setTimeout(resolve, 1800));
 
     try {
-      const historyPayload = messages.map((m) => ({
+      const historyPayload = messages.slice(-10).map((m) => ({
         sender: m.sender,
         text: m.text,
       }));
@@ -679,7 +620,7 @@ export default function AskAI() {
       // offline, or local Vite dev without Node server), seamlessly synthesize an intelligent answer grounded
       // in Avinash's verified portfolio and resume data!
       if (!fullReply) {
-        fullReply = generateGroundedResumeAnswer(queryText);
+        fullReply = (findFeederAnswer(queryText) || generateGroundedResumeAnswer(queryText));
       }
 
       const aiMessageId = (Date.now() + 1).toString();
@@ -762,7 +703,7 @@ export default function AskAI() {
         return;
       }
       // Even in unexpected errors or timeouts, synthesize grounded response seamlessly
-      const fallbackAnswer = generateGroundedResumeAnswer(queryText);
+      const fallbackAnswer = (findFeederAnswer(queryText) || generateGroundedResumeAnswer(queryText));
       setMessages((prev) => [
         ...prev,
         {
@@ -784,16 +725,16 @@ export default function AskAI() {
   };
 
   // Process query from URL search param reliably on initial load & param updates
+  // The cleanup cancels the pending reply, so a re-run (React StrictMode's dev double-mount,
+  // or a new ?q=) simply starts it again instead of leaving the chat stuck on "thinking".
   useEffect(() => {
     const targetQ = (queryParam || "").trim();
     if (!targetQ) return;
 
-    if (initialQueryProcessedRef.current === targetQ) {
-      return;
-    }
-    initialQueryProcessedRef.current = targetQ;
-
     handleSendMessage(targetQ);
+    return () => {
+      handleStopGeneration();
+    };
   }, [queryParam]);
 
   // Clean up on unmount
@@ -804,8 +745,13 @@ export default function AskAI() {
         predefinedTimeoutRef.current = null;
       }
       activeFetchQueryRef.current = null;
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
       if (streamingIntervalRef.current) {
         clearInterval(streamingIntervalRef.current);
+        streamingIntervalRef.current = null;
       }
       if (recognitionRef.current) {
         try {
@@ -905,7 +851,9 @@ export default function AskAI() {
   const latestAiMessage = [...messages].reverse().find((m) => m.sender === "ai");
 
   const lastMessage = messages[messages.length - 1];
-  const isWaitingForAi = isLoading || (Boolean(lastMessage && lastMessage.sender === "user") && !isStreaming);
+  // Only real pending work counts as waiting. (Deriving it from "last message is from the user"
+  // left the chat stuck after Stop: thinking bubble, hidden banner, and Enter only re-stopping.)
+  const isWaitingForAi = isLoading;
   const isGenerating = isWaitingForAi || isStreaming;
   const hasAiCompletedResponse = messages.some((m) => m.sender === "ai" && !m.isError);
   const showContent = !isGenerating && hasAiCompletedResponse;
@@ -1105,9 +1053,9 @@ export default function AskAI() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (isWaitingForAi || isStreaming) {
-                  handleStopGeneration();
-                } else {
+                // Enter always sends a typed question (handleSendMessage cancels any answer in progress).
+                // Stopping is done with the stop button only, so Enter can't trap the chat.
+                if (input.trim()) {
                   handleSendMessage();
                 }
               }}

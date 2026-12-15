@@ -472,7 +472,7 @@ export default function App() {
                   ? "w-full flex-1 min-h-screen flex flex-col relative z-0 bg-[var(--bg)]"
                   : isHomeUnderlay
                   ? "fixed inset-0 z-0 w-full flex flex-col overflow-y-scroll overflow-x-clip [&::-webkit-scrollbar]:hidden [scrollbar-width:none] pointer-events-none select-none bg-[var(--bg)]"
-                  : "fixed inset-0 -z-10 w-full flex flex-col overflow-hidden pointer-events-none select-none invisible"
+                  : "fixed inset-0 -z-10 w-full flex flex-col overflow-hidden pointer-events-none select-none invisible [content-visibility:hidden]"
               }
               aria-hidden={!isHome}
             >
@@ -494,7 +494,7 @@ export default function App() {
                     ? "fixed inset-0 z-0 w-full flex flex-col overflow-y-scroll overflow-x-clip [&::-webkit-scrollbar]:hidden [scrollbar-width:none] pointer-events-none select-none bg-[var(--bg)]"
                     : warmingLayer === "projects"
                     ? "fixed inset-0 -z-10 w-full flex flex-col overflow-hidden pointer-events-none select-none bg-[var(--bg)]"
-                    : "fixed inset-0 -z-10 w-full flex flex-col overflow-hidden pointer-events-none select-none invisible"
+                    : "fixed inset-0 -z-10 w-full flex flex-col overflow-hidden pointer-events-none select-none invisible [content-visibility:hidden]"
                 }
                 aria-hidden={!isProjects}
               >
@@ -517,7 +517,7 @@ export default function App() {
                     ? "fixed inset-0 z-0 w-full flex flex-col overflow-y-scroll overflow-x-clip [&::-webkit-scrollbar]:hidden [scrollbar-width:none] pointer-events-none select-none bg-[var(--bg)]"
                     : warmingLayer === "blog"
                     ? "fixed inset-0 -z-10 w-full flex flex-col overflow-hidden pointer-events-none select-none bg-[var(--bg)]"
-                    : "fixed inset-0 -z-10 w-full flex flex-col overflow-hidden pointer-events-none select-none invisible"
+                    : "fixed inset-0 -z-10 w-full flex flex-col overflow-hidden pointer-events-none select-none invisible [content-visibility:hidden]"
                 }
                 aria-hidden={!isBlog}
               >
@@ -538,7 +538,7 @@ export default function App() {
                     ? "w-full flex-1 min-h-screen flex flex-col relative z-0 bg-[var(--bg)]"
                     : warmingLayer === "about"
                     ? "fixed inset-0 -z-10 w-full flex flex-col overflow-hidden pointer-events-none select-none bg-[var(--bg)]"
-                    : "fixed inset-0 -z-10 w-full flex flex-col overflow-hidden pointer-events-none select-none invisible"
+                    : "fixed inset-0 -z-10 w-full flex flex-col overflow-hidden pointer-events-none select-none invisible [content-visibility:hidden]"
                 }
                 aria-hidden={!isAbout}
               >

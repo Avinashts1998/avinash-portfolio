@@ -241,26 +241,31 @@ export default function ScrollToTop() {
 
   // Continuously record scroll position for the current active page when user scrolls
   useEffect(() => {
-    const handleScroll = () => {
+    const saveNow = () => {
       if (isTransitioning) return;
       const lenis = getLenis();
       const y = lenis ? lenis.scroll : window.scrollY;
       persistPosition(location.key, location.pathname, y, false);
     };
 
+    // sessionStorage writes are synchronous: save at most every 200 ms while scrolling,
+    // instead of several times per frame.
+    let saveTimer: ReturnType<typeof setTimeout> | null = null;
+    const handleScroll = () => {
+      if (saveTimer) return;
+      saveTimer = setTimeout(() => {
+        saveTimer = null;
+        saveNow();
+      }, 200);
+    };
+
     window.addEventListener("scroll", handleScroll, { passive: true });
-    const lenis = getLenis();
-    if (lenis) {
-      lenis.on("scroll", handleScroll);
-    }
 
     return () => {
       // Save position before route change / unmount
-      handleScroll();
+      if (saveTimer) clearTimeout(saveTimer);
+      saveNow();
       window.removeEventListener("scroll", handleScroll);
-      if (lenis) {
-        lenis.off("scroll", handleScroll);
-      }
     };
   }, [location.key, location.pathname]);
 

@@ -1,0 +1,74 @@
+# Source: D:\Resume 2026\Resume - DXB\Avinash_Shajan_Product_Designer_Dubai.pdf (text extracted 2026-12-15). Source of truth for the AI assistant.
+
+===== PAGE 1 =====
+Avinash Shajan
+Product Designer | UX Research | Enterprise & Fintech
++971 504039349 avinashts1122@gmail.com linkedIn@avinashshajan www.avinashshajan.online
+Based in Dubai, UAE
+PROFESSIONAL SUMMARY View Portfolio
+Product Designer with 5+ years of professional experience across digital product development, including 2+ years specializing
+in UX Research and Product Design. Specializes in fintech, SaaS, e-commerce, and enterprise platforms, with a focus on
+simplifying complex workflows, improving usability, and designing intuitive user experiences. Currently at Starlfinx, shaping
+end-to-end product experiences across a growing fintech ecosystem through research, strategy, and design validation.
+EXPERIENCE
+UX Designer November 2025 - Present
+Starlfinx Fintech Technology EST Chennai, India | Dubai, UAE (Onsite)
+Worked on end-to-end product design and UX research for Starlfinx's fintech ecosystem across Phase 1 in
+Chennai, India, and Phase 2 onsite in Dubai, UAE.
+Owned end-to-end onboarding UX, including registration, verification, and KYC, simplifying workflows and
+document submission to improve onboarding completion by 25%.
+Reduced task completion time by 35% by streamlining payment flows and simplifying navigation through
+usability testing.
+Minimized user errors by 40% through clearer interfaces and simplified payment flows.
+Improved transaction tracking task success by 30% through clearer payment status indicators, structured
+transaction histories, and improved transaction visibility.
+Influenced product direction by identifying user pain points, evaluating feature priorities, and aligning product
+decisions with business goals.
+Contributed to a multi-product fintech ecosystem spanning digital payments, digital wallets, card management,
+and financial services across B2B and B2C user segments.
+Established consistent interaction patterns and reusable design components across fintech products, improving
+experience consistency and simplifying design-to-development handoff.
+Software Engineer May 2024 - January 2025
+Metric Tree Labs Pvt Ltd Kochi, India
+Contributed to the development of e-commerce, live-streaming and AI-powered platforms, translating product
+requirements into functional, scalable solutions.
+Collaborated with cross-functional teams to refine feature requirements, resolve user-facing issues and improve
+product functionality.
+Leveraged engineering expertise to understand technical constraints, system workflows and implementation
+feasibility, bridging product requirements and development execution.
+Full-Stack Developer February 2022 - March 2024
+TechWyse IT Solutions Pvt Ltd Kochi, India
+Developed and maintained web-based CRM, sales and e-commerce applications, translating business
+requirements into functional product features.
+
+===== PAGE 2 =====
+Collaborated with cross-functional teams to implement features, troubleshoot application issues and improve
+system functionality.
+Built hands-on expertise in Node.js, Express.js, TypeScript and database technologies, developing a strong
+understanding of application architecture and technical feasibility.
+SKILLS
+Product & Strategy
+Product Strategy, Product Thinking, Systems Thinking, Problem Framing, Enterprise SaaS, Data-informed Design,
+Product Discovery.
+Design Craft
+UX Research, Interaction Design, Information Architecture, User Flows, Wireframing & Prototyping, Design
+Systems, Usability Testing, UX Writing, Design Validation.
+Tools & AI Workflows
+AI-native and human-in-the-loop workflows, Figma, Framer, Claude and MCP and Agentic AI  
+EDUCATION
+NIAT, NxtWave of Innovation in Advanced Technologies
+Telangana, India
+2020 - 2021
+Bachelor of Commerce, Kannur University
+Kannur, Kerala
+2016 - 2020
+CERTIFICATIONS AND LEARNINGS
+NIAT, NxtWave of Innovation in Advanced Technologies
+IRC Certified
+Tute Dude
+Master Advanced UI UX Designing
+Digital Accessibility As A Mindset
+Domestika
+2021
+2025
+2026

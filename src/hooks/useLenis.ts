@@ -50,7 +50,8 @@ export function useLenis() {
 
       // Weighted, velvety ~1.8s–2s exponential inertia feel (equivalent to GSAP ScrollSmoother smooth: 2)
       lenis = new Lenis({
-        lerp: 0.055,
+        // 0.1 (Lenis default) feels smooth but responsive; 0.055 trailed far behind the wheel and felt laggy.
+        lerp: 0.1,
         duration: 1.8,
         easing: EDITORIAL_SCROLL_EASE,
         smoothWheel: true,

@@ -42,7 +42,17 @@ export function useProjectNavScroll() {
     let accumulatedDelta = 0;
     let lastDirection = 0;
 
+    let ticking = false;
     const handleScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        checkScroll();
+      });
+    };
+
+    const checkScroll = () => {
       // Only active on mobile devices
       if (window.innerWidth > 768) {
         return;
@@ -91,19 +101,11 @@ export function useProjectNavScroll() {
       lastScrollY = scrollY;
     };
 
+    // Lenis scrolls the real window, so the native scroll event is the only source needed.
     window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("lenis-scroll", handleScroll, { passive: true });
-    const lenis = getLenis();
-    if (lenis) {
-      lenis.on("scroll", handleScroll);
-    }
 
     return () => {
       window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("lenis-scroll", handleScroll);
-      if (lenis) {
-        lenis.off("scroll", handleScroll);
-      }
     };
   }, [isArticleOrProjectPage, location.pathname]);
 

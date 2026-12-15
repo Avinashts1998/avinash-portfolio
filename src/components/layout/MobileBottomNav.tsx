@@ -1,6 +1,7 @@
 import React from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { useSlidingPill } from "./useSlidingPill";
 import { Home, Briefcase, FileText, User } from "lucide-react";
 import { getLenis } from "../../hooks/useLenis";
 import { useProfilePicture } from "../../hooks/useProfilePicture";
@@ -59,6 +60,7 @@ export default function MobileBottomNav() {
   const activeItem = navItems.find((item) => item.isActive(location.pathname)) || navItems[0];
 
   const prefersReducedMotion = useReducedMotion();
+  const dock = useSlidingPill(activeItem.id, { reducedMotion: !!prefersReducedMotion });
 
   const prewarmRoute = (path: string) => {
     if (path === "/projects" || path === "/blog" || path === "/about") {
@@ -96,7 +98,7 @@ export default function MobileBottomNav() {
     <nav
       id="mobile-bottom-navigation"
       aria-label="Mobile Navigation"
-      className={`fixed left-0 right-0 z-[100] min-[769px]:hidden select-none transform-gpu px-4 flex justify-center transition-all duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+      className={`fixed left-0 right-0 z-[100] min-[769px]:hidden select-none px-4 flex justify-center ${
         isProjectViewPage && !isMobileNavVisible
           ? "pointer-events-none"
           : "pointer-events-auto"
@@ -105,113 +107,84 @@ export default function MobileBottomNav() {
         bottom: "calc(16px + env(safe-area-inset-bottom, 0px))",
       }}
     >
-      <LayoutGroup id="mobile-bottom-nav">
-        {/* Enhanced Frosted-Glass Floating Capsule Dock (borderless, larger width & height) */}
+      {/* Frosted-glass floating capsule dock */}
+      <div
+        ref={dock.containerRef as React.RefObject<HTMLDivElement>}
+        className={`relative w-auto min-w-[304px] sm:min-w-[336px] max-w-[calc(100vw-24px)] mx-auto flex items-center justify-between gap-2 sm:gap-2.5 px-2.5 py-2 rounded-full h-[60px] sm:h-[64px] bg-white/68 dark:bg-[#18181b]/70 backdrop-blur-2xl backdrop-saturate-150 border-0 transition-[transform,opacity] duration-[350ms] ease-[cubic-bezier(0.16,1,0.3,1)] transform-gpu touch-manipulation ${
+          isProjectViewPage && !isMobileNavVisible
+            ? "translate-y-[calc(100%+32px)] opacity-0 pointer-events-none"
+            : "translate-y-0 opacity-100 pointer-events-auto"
+        }`}
+        style={{
+          boxShadow:
+            "0 16px 40px -6px rgba(0, 0, 0, 0.15), 0 6px 16px -3px rgba(0, 0, 0, 0.07)",
+        }}
+      >
+        {/* Single sliding blue pill, positioned from layout offsets (immune to the dock's own transform) */}
         <div
-          className={`relative w-auto min-w-[304px] sm:min-w-[336px] max-w-[calc(100vw-24px)] mx-auto flex items-center justify-between gap-2 sm:gap-2.5 px-2.5 py-2 rounded-full h-[60px] sm:h-[64px] bg-white/68 dark:bg-[#18181b]/70 backdrop-blur-2xl backdrop-saturate-150 border-0 transition-transform duration-[350ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform transform-gpu touch-manipulation ${
-            isProjectViewPage && !isMobileNavVisible
-              ? "translate-y-[calc(100%+32px)] opacity-0 pointer-events-none"
-              : "translate-y-0 opacity-100 pointer-events-auto"
-          }`}
-          style={{
-            boxShadow:
-              "0 16px 40px -6px rgba(0, 0, 0, 0.15), 0 6px 16px -3px rgba(0, 0, 0, 0.07)",
-          }}
-        >
-          {navItems.map((item) => {
-            const isActive = activeItem.id === item.id;
-            const Icon = item.icon;
-            const navSpring = prefersReducedMotion
-              ? { duration: 0 }
-              : {
-                  type: "spring" as const,
-                  stiffness: 340,
-                  damping: 25,
-                  mass: 0.75,
-                };
+          ref={dock.pillRef}
+          aria-hidden="true"
+          className="absolute left-0 top-1/2 -mt-[22px] sm:-mt-[24px] h-[44px] sm:h-[48px] rounded-full bg-[var(--blue)] pointer-events-none opacity-0"
+          style={{ width: 0, boxShadow: "0 6px 16px -3px rgba(37, 99, 235, 0.42)" }}
+        />
+        {navItems.map((item) => {
+          const isActive = activeItem.id === item.id;
+          const Icon = item.icon;
 
-            return (
-              <motion.div key={item.id} layout transition={navSpring} className="relative">
-                <NavLink
-                  to={item.path}
-                  onPointerDown={() => prewarmRoute(item.path)}
-                  onTouchStart={() => prewarmRoute(item.path)}
-                  onClick={(e) => handleItemClick(item, e)}
-                  aria-label={item.name}
-                  aria-current={isActive ? "page" : undefined}
-                  className="relative flex items-center justify-center outline-none select-none cursor-pointer touch-manipulation active:scale-[0.95] transition-transform duration-150"
-                >
-                  {/* Active Sliding Primary Blue Capsule Pill */}
-                  {isActive && (
-                    <motion.div
-                      layoutId="mobile-nav-active-pill"
-                      className="absolute inset-0 rounded-full bg-[var(--blue)] pointer-events-none transform-gpu will-change-transform"
-                      style={{
-                        borderRadius: 9999,
-                        boxShadow: "0 6px 16px -3px rgba(37, 99, 235, 0.42)",
-                      }}
-                      transition={navSpring}
-                    />
-                  )}
-
-                  <div
-                    className={`relative z-10 flex items-center justify-center h-[44px] sm:h-[48px] rounded-full pointer-events-none select-none transition-colors duration-150 ${
-                      isActive
-                        ? "px-4 sm:px-5 text-white"
-                        : "px-3.5 sm:px-4 text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
-                    }`}
-                  >
-                    <motion.div
-                      layout="position"
-                      transition={navSpring}
-                      className="shrink-0 flex items-center justify-center"
+          return (
+            <NavLink
+              key={item.id}
+              to={item.path}
+              data-nav-active={isActive ? "true" : undefined}
+              onPointerDown={() => prewarmRoute(item.path)}
+              onClick={(e) => handleItemClick(item, e)}
+              aria-label={item.name}
+              aria-current={isActive ? "page" : undefined}
+              className="relative z-10 flex items-center justify-center outline-none select-none cursor-pointer touch-manipulation active:scale-[0.95] transition-transform duration-150 [-webkit-tap-highlight-color:transparent]"
+            >
+              <span
+                className={`flex items-center justify-center h-[44px] sm:h-[48px] rounded-full pointer-events-none select-none transition-[color,padding] duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  isActive
+                    ? "px-4 sm:px-5 text-white"
+                    : "px-3.5 sm:px-4 text-neutral-600 dark:text-neutral-300"
+                }`}
+              >
+                <span className="shrink-0 flex items-center justify-center">
+                  {item.isProfile && profileImgUrl ? (
+                    <span
+                      className={`block shrink-0 w-[22px] h-[22px] rounded-full overflow-hidden ${
+                        isActive
+                          ? "ring-2 ring-white/90 shadow-xs"
+                          : "ring-1.5 ring-black/15 dark:ring-white/25 shadow-xs"
+                      }`}
                     >
-                      {item.isProfile && profileImgUrl ? (
-                        <div
-                          className={`shrink-0 w-[22px] h-[22px] rounded-full overflow-hidden transition-all duration-200 ${
-                            isActive
-                              ? "ring-2 ring-white/90 shadow-xs"
-                              : "ring-1.5 ring-black/15 dark:ring-white/25 shadow-xs"
-                          }`}
-                        >
-                          <img
-                            src={profileImgUrl}
-                            alt="Profile"
-                            className="w-[22px] h-[22px] object-cover object-center select-none"
-                            loading="eager"
-                          />
-                        </div>
-                      ) : (
-                        <Icon size={20} strokeWidth={isActive ? 2.25 : 1.85} className="shrink-0" />
-                      )}
-                    </motion.div>
+                      <img
+                        src={profileImgUrl}
+                        alt="Profile"
+                        className="w-[22px] h-[22px] object-cover object-center select-none"
+                        loading="eager"
+                        decoding="async"
+                        width={22}
+                        height={22}
+                      />
+                    </span>
+                  ) : (
+                    <Icon size={20} strokeWidth={isActive ? 2.25 : 1.85} className="shrink-0" />
+                  )}
+                </span>
 
-                    <AnimatePresence initial={false} mode="popLayout">
-                      {isActive && (
-                        <motion.span
-                          key={`${item.id}-label`}
-                          layout="position"
-                          initial={prefersReducedMotion ? false : { opacity: 0, x: -4 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -4 }}
-                          transition={
-                            prefersReducedMotion
-                              ? { duration: 0 }
-                              : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
-                          }
-                          className="inline-block ml-2 text-[14px] font-sans font-medium tracking-tight whitespace-nowrap drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]"
-                        >
-                          {item.name}
-                        </motion.span>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                </NavLink>
-              </motion.div>
-            );
-          })}
-        </div>
-      </LayoutGroup>
+                <span className="nav-label-collapse" data-open={isActive ? "true" : "false"} aria-hidden={!isActive}>
+                  <span className="overflow-hidden min-w-0">
+                    <span className="block pl-2 text-[14px] font-sans font-medium tracking-tight whitespace-nowrap drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]">
+                      {item.name}
+                    </span>
+                  </span>
+                </span>
+              </span>
+            </NavLink>
+          );
+        })}
+      </div>
     </nav>
   );
 }
