@@ -151,7 +151,8 @@ export default function GoToTopChip({
         }
         @media (max-width: 768px) {
           #go-to-top-chip-container {
-            --chip-bottom-offset: ${isMobileNavVisible ? "76px" : "20px"};
+            /* Bottom nav dock occupies ~76px (16px gap + 60px bar): sit clearly above it */
+            --chip-bottom-offset: ${isMobileNavVisible ? "88px" : "20px"};
           }
         }
       `}</style>

@@ -327,6 +327,8 @@ export default function App() {
   const isProjectsUnderlay = !isProjects && activeUnderlayRoute === "/projects";
   const isBlogUnderlay = !isBlog && activeUnderlayRoute === "/blog";
   const showSubpageLayer = !isHome && !isProjects && !isBlog && !isAbout;
+  // Pages opened with the slide-in are already fully visible: never replay the fade-in on them.
+  const arrivedBySlide = Boolean((location.state as { fromSlideIn?: boolean } | null)?.fromSlideIn);
 
   // Pre-position the live back layer (Home, Projects, or Blog) at its exact saved scroll offset
   // THE MOMENT /project/:id or /blog/:id opens — NOT when clicking Go Back — so clicking Go Back triggers ZERO layout/paint!
@@ -373,6 +375,10 @@ export default function App() {
     reverseOriginScrollY,
   ]);
 
+  // Which slide last ran on the top layer: lets the idle branch finish a forward slide that is
+  // still in flight instead of snapping it into place.
+  const lastSlideRef = useRef<"forward" | "reverse" | null>(null);
+
   // Drive zero-reflow GPU-composited slide-in-from-right (forward) and slide-to-right (back)
   // on ONLY the top #active-subpage-layer while the live back page sits stationary directly underneath
   useLayoutEffect(() => {
@@ -381,6 +387,7 @@ export default function App() {
     let rafId2 = 0;
 
     if (isEnteringForward && showSubpageLayer && subpageEl) {
+      lastSlideRef.current = "forward";
       const lenis = getLenis();
       lenis?.stop();
 
@@ -409,6 +416,7 @@ export default function App() {
     }
 
     if (isReversingOut && showSubpageLayer && subpageEl) {
+      lastSlideRef.current = "reverse";
       const lenis = getLenis();
       lenis?.stop();
 
@@ -436,6 +444,45 @@ export default function App() {
 
     // Idle state: clear inline transform styles so fixed/sticky descendants work natively
     if (subpageEl) {
+      // The transition context ends the forward phase on a fixed timer that starts at the click,
+      // but the slide only starts once the project page has mounted (which can take a few hundred ms).
+      // Never cut a forward slide short: let it glide to the end (or start it if it never began),
+      // and clear the inline styles only when it has actually finished. Snapping here was the "blink".
+      if (lastSlideRef.current === "forward" && showSubpageLayer && subpageEl.style.transform) {
+        lastSlideRef.current = null;
+        let finished = false;
+        const clearStyles = () => {
+          if (finished) return;
+          finished = true;
+          subpageEl.style.transition = "";
+          subpageEl.style.transform = "";
+          subpageEl.style.willChange = "";
+          subpageEl.style.backfaceVisibility = "";
+          subpageEl.style.boxShadow = "";
+        };
+        const notYetStarted = subpageEl.style.transform.startsWith("translate3d(100vw");
+        if (notYetStarted) {
+          subpageEl.style.transition = "transform 380ms cubic-bezier(0.22, 1, 0.36, 1)";
+          subpageEl.style.transform = "translate3d(0px, 0px, 0px)";
+        }
+        const sheetIsMoving =
+          notYetStarted ||
+          Math.abs(new DOMMatrixReadOnly(getComputedStyle(subpageEl).transform).m41) > 0.5;
+        if (!sheetIsMoving) {
+          clearStyles();
+          return;
+        }
+        const onEnd = (e: TransitionEvent) => {
+          if (e.target === subpageEl && e.propertyName === "transform") clearStyles();
+        };
+        subpageEl.addEventListener("transitionend", onEnd);
+        const fallback = window.setTimeout(clearStyles, 450);
+        return () => {
+          subpageEl.removeEventListener("transitionend", onEnd);
+          window.clearTimeout(fallback);
+        };
+      }
+
       if (isLandingFromReverse) {
         subpageEl.removeAttribute("data-theme");
         subpageEl.classList.remove("dark");
@@ -557,6 +604,8 @@ export default function App() {
                 className={`w-full flex-1 flex flex-col relative z-10 bg-[var(--bg)] min-h-screen overflow-x-clip ${
                   isReversingOut || isEnteringForward
                     ? "pointer-events-none select-none"
+                    : arrivedBySlide
+                    ? ""
                     : "animate-page-enter"
                 }`}
               >

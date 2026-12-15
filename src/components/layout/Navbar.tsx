@@ -769,7 +769,7 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
             onClick={handleBack}
             aria-label="Go Back"
             title="Go Back"
-            className="max-[768px]:flex min-[769px]:hidden w-[46px] h-[46px] rounded-full items-center justify-center bg-white/90 dark:bg-[#18181b]/90 backdrop-blur-xl border-none text-neutral-800 dark:text-neutral-100 hover:text-black dark:hover:text-white hover:scale-105 active:scale-95 transition-all duration-200 pointer-events-auto cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3)] shrink-0"
+            className="max-[768px]:flex min-[769px]:hidden w-[46px] h-[46px] rounded-full items-center justify-center bg-white/50 dark:bg-[#18181b]/50 backdrop-blur-xl border-none text-neutral-800 dark:text-neutral-100 hover:text-black dark:hover:text-white hover:scale-105 active:scale-95 transition-all duration-200 pointer-events-auto cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3)] shrink-0"
           >
             <ArrowLeft className="w-[19px] h-[19px] sm:w-5 sm:h-5 stroke-[2.2]" />
           </button>
@@ -778,7 +778,7 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
         {/* Main Floating Capsule */}
         <div
           ref={capsuleRef}
-          className={`relative h-[46px] sm:h-[52px] 2xl:h-[56px] flex items-center justify-between p-1.5 2xl:p-2 rounded-full transition-[background-color,border-color,box-shadow] duration-200 ease-out flex-1 min-w-0 min-[769px]:flex-initial min-[769px]:w-[740px] 2xl:min-[769px]:w-[800px] backdrop-blur-xl transform-gpu pointer-events-auto bg-white/90 dark:bg-[#18181b]/90 border border-black/[0.06] dark:border-white/[0.08] shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3)] touch-manipulation select-none will-change-transform`}
+          className={`relative h-[46px] sm:h-[52px] 2xl:h-[56px] flex items-center justify-between p-1.5 2xl:p-2 rounded-full transition-[background-color,border-color,box-shadow] duration-200 ease-out flex-1 min-w-0 min-[769px]:flex-initial min-[769px]:w-[740px] 2xl:min-[769px]:w-[800px] backdrop-blur-xl transform-gpu pointer-events-auto bg-white/50 dark:bg-[#18181b]/50 border border-black/[0.06] dark:border-white/[0.08] shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3)] touch-manipulation select-none will-change-transform`}
         >
 
           
