@@ -1,0 +1,322 @@
+import { collection, doc, setDoc, deleteDoc, onSnapshot, getDocs } from "firebase/firestore";
+import { db, isFirebaseConfigured } from "../utils/firebase";
+import { uploadImageToImageKit, deleteImageFromImageKit } from "../utils/imagekit";
+
+import workshopImg from "../assets/images/captured_design_workshop_1796451199900.jpg";
+import speakersImg from "../assets/images/captured_conference_speakers_1796451200228.jpg";
+import aiExperimentsImg from "../assets/images/captured_ai_experiments_1796451200543.jpg";
+import vibecodingImg from "../assets/images/captured_vibecoding_jam_1796451201457.jpg";
+import figmaCommunityImg from "../assets/images/captured_figma_community_1796451202574.jpg";
+
+export type CapturedMomentLayout =
+  | "split-framed"
+  | "split-bleed"
+  | "wide-feature"
+  | "wide-strip"
+  | "wide-spotlight";
+
+export interface CapturedMomentItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  location?: string;
+  date?: string;
+  imageUrl: string;
+  layout: CapturedMomentLayout;
+  order: number;
+  updatedAt?: string;
+}
+
+export const CAPTURED_LAYOUT_OPTIONS: { value: CapturedMomentLayout; label: string }[] = [
+  { value: "split-framed", label: "Half-Width Framed Card" },
+  { value: "split-bleed", label: "Half-Width Gradient Bleed" },
+  { value: "wide-feature", label: "Full-Width Feature Showcase" },
+  { value: "wide-strip", label: "Full-Width Photo Strip" },
+  { value: "wide-spotlight", label: "Full-Width Spotlight Card" },
+];
+
+export const DEFAULT_CAPTURED_MOMENTS: CapturedMomentItem[] = [
+  {
+    id: "captured_workshop",
+    title: "Like-minded product intellects",
+    subtitle: "HCD Pro workshop",
+    description:
+      "An energizing hands-on workshop exploring human-centered design frameworks, rapid ideation, and collaborative problem solving with fellow product thinkers.",
+    location: "Dubai, UAE",
+    date: "2026",
+    imageUrl: workshopImg,
+    layout: "split-framed",
+    order: 0,
+  },
+  {
+    id: "captured_speakers",
+    title: "DDX Dubai | Speakers",
+    subtitle: "Design summit conversations",
+    description:
+      "Backstage conversations and candid insights with product design leaders and speakers shaping enterprise UX and AI-first experiences.",
+    location: "Dubai Design District",
+    date: "2026",
+    imageUrl: speakersImg,
+    layout: "split-bleed",
+    order: 1,
+  },
+  {
+    id: "captured_ai_workflow",
+    title: "AI workflow experiments",
+    subtitle: "Learnings with Claude, Figma Make, Google Stitch & more",
+    description:
+      "Hands-on explorations testing how modern AI design tools accelerate prototyping, systems thinking, and design-to-engineering collaboration.",
+    location: "Studio Lab",
+    date: "2026",
+    imageUrl: aiExperimentsImg,
+    layout: "wide-feature",
+    order: 2,
+  },
+  {
+    id: "captured_vibecoding",
+    title: "JFBI | Vibecoding",
+    subtitle: "Rapid build sessions with designers & engineers",
+    description:
+      "Collaborative build jams turning sketches and interaction concepts into working prototypes in a single afternoon.",
+    location: "Community Jam",
+    date: "2026",
+    imageUrl: vibecodingImg,
+    layout: "wide-strip",
+    order: 3,
+  },
+  {
+    id: "captured_fof_dxb",
+    title: "Friends of Figma | DXB",
+    subtitle: "Design community meetup",
+    description:
+      "Connecting with fellow designers, swapping craft lessons, and celebrating the growing design community across Dubai.",
+    location: "Dubai, UAE",
+    date: "2026",
+    imageUrl: figmaCommunityImg,
+    layout: "wide-spotlight",
+    order: 4,
+  },
+];
+
+const STORAGE_KEY = "portfolio_captured_moments_v1";
+const COLLECTION_NAME = "captured_moments";
+const UPDATE_EVENT = "portfolio_captured_moments_update";
+
+let listenerInitialized = false;
+
+function normalizeItems(raw: CapturedMomentItem[]): CapturedMomentItem[] {
+  const defaultsById = new Map(DEFAULT_CAPTURED_MOMENTS.map((d) => [d.id, d]));
+  return raw
+    .map((item, idx) => {
+      const def = defaultsById.get(item.id);
+      return {
+        ...item,
+        imageUrl: item.imageUrl || def?.imageUrl || "",
+        layout: item.layout || def?.layout || "split-framed",
+        order: typeof item.order === "number" ? item.order : idx,
+      };
+    })
+    .sort((a, b) => a.order - b.order);
+}
+
+function initStorage() {
+  if (typeof window === "undefined") return;
+  const stored = localStorage.getItem(STORAGE_KEY);
+  if (!stored) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_CAPTURED_MOMENTS));
+  }
+}
+
+export const capturedMomentsService = {
+  getItems(): CapturedMomentItem[] {
+    initStorage();
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored) as CapturedMomentItem[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return normalizeItems(parsed);
+        }
+      }
+    } catch {
+      // Fall back to defaults
+    }
+    return [...DEFAULT_CAPTURED_MOMENTS];
+  },
+
+  async saveItems(items: CapturedMomentItem[]): Promise<boolean> {
+    try {
+      const sorted = items
+        .map((item, idx) => ({ ...item, order: idx, updatedAt: item.updatedAt || new Date().toISOString() }))
+        .sort((a, b) => a.order - b.order);
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(sorted));
+      window.dispatchEvent(new CustomEvent(UPDATE_EVENT, { detail: sorted }));
+
+      if (isFirebaseConfigured && db) {
+        try {
+          for (const item of sorted) {
+            await setDoc(
+              doc(db, COLLECTION_NAME, item.id),
+              {
+                ...item,
+                updatedAt: new Date().toISOString(),
+              },
+              { merge: true }
+            );
+          }
+        } catch (err) {
+          console.warn("Firestore captured_moments sync notice:", err);
+        }
+      }
+      return true;
+    } catch (err) {
+      console.error("Failed to save captured moments:", err);
+      return false;
+    }
+  },
+
+  async updateItem(id: string, updates: Partial<CapturedMomentItem>): Promise<CapturedMomentItem[]> {
+    const current = this.getItems();
+    const updated = current.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            ...updates,
+            updatedAt: new Date().toISOString(),
+          }
+        : item
+    );
+    await this.saveItems(updated);
+    return updated;
+  },
+
+  async uploadItemPhoto(id: string, file: File): Promise<string> {
+    const current = this.getItems();
+    const existing = current.find((i) => i.id === id);
+    const prevUrl = existing?.imageUrl;
+
+    const publicId = `${id}_${Date.now()}`;
+    const uploadedUrl = await uploadImageToImageKit(file, "captured_moments", publicId);
+    if (!uploadedUrl) {
+      throw new Error("Failed to upload photo to cloud storage.");
+    }
+
+    if (prevUrl && prevUrl !== uploadedUrl && prevUrl.includes("imagekit.com")) {
+      deleteImageFromImageKit(prevUrl).catch(() => {});
+    }
+
+    await this.updateItem(id, { imageUrl: uploadedUrl });
+    return uploadedUrl;
+  },
+
+  async resetItemPhoto(id: string): Promise<CapturedMomentItem[]> {
+    const def = DEFAULT_CAPTURED_MOMENTS.find((d) => d.id === id);
+    const current = this.getItems();
+    const existing = current.find((i) => i.id === id);
+
+    if (existing?.imageUrl && existing.imageUrl.includes("imagekit.com")) {
+      deleteImageFromImageKit(existing.imageUrl).catch(() => {});
+    }
+
+    return this.updateItem(id, { imageUrl: def?.imageUrl || "" });
+  },
+
+  async addItem(
+    data: Omit<CapturedMomentItem, "id" | "order" | "updatedAt">
+  ): Promise<CapturedMomentItem> {
+    const current = this.getItems();
+    const newItem: CapturedMomentItem = {
+      ...data,
+      id: `captured_${Date.now()}`,
+      order: current.length,
+      updatedAt: new Date().toISOString(),
+    };
+    await this.saveItems([...current, newItem]);
+    return newItem;
+  },
+
+  async deleteItem(id: string): Promise<CapturedMomentItem[]> {
+    const current = this.getItems();
+    const target = current.find((i) => i.id === id);
+    const remaining = current.filter((i) => i.id !== id).map((item, idx) => ({ ...item, order: idx }));
+
+    if (target?.imageUrl && target.imageUrl.includes("imagekit.com")) {
+      deleteImageFromImageKit(target.imageUrl).catch(() => {});
+    }
+
+    if (isFirebaseConfigured && db) {
+      try {
+        await deleteDoc(doc(db, COLLECTION_NAME, id));
+      } catch (err) {
+        console.warn("Firestore delete captured_moments notice:", err);
+      }
+    }
+
+    await this.saveItems(remaining);
+    return remaining;
+  },
+
+  initListener(callback: (items: CapturedMomentItem[]) => void): () => void {
+    initStorage();
+    callback(this.getItems());
+
+    const handleLocalUpdate = (e: Event) => {
+      const customEvent = e as CustomEvent<CapturedMomentItem[]>;
+      if (Array.isArray(customEvent.detail)) {
+        callback(normalizeItems(customEvent.detail));
+      } else {
+        callback(this.getItems());
+      }
+    };
+
+    window.addEventListener(UPDATE_EVENT, handleLocalUpdate);
+    window.addEventListener("storage", handleLocalUpdate);
+
+    let unsubscribeFirestore: (() => void) | null = null;
+
+    if (isFirebaseConfigured && db && !listenerInitialized) {
+      listenerInitialized = true;
+      try {
+        const colRef = collection(db, COLLECTION_NAME);
+        unsubscribeFirestore = onSnapshot(
+          colRef,
+          (snapshot) => {
+            if (!snapshot.empty) {
+              const cloudItems: CapturedMomentItem[] = [];
+              snapshot.forEach((docSnap) => {
+                cloudItems.push(docSnap.data() as CapturedMomentItem);
+              });
+              const normalized = normalizeItems(cloudItems);
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+              window.dispatchEvent(new CustomEvent(UPDATE_EVENT, { detail: normalized }));
+            } else {
+              getDocs(colRef)
+                .then((snap) => {
+                  if (snap.empty) {
+                    DEFAULT_CAPTURED_MOMENTS.forEach((item) => {
+                      setDoc(doc(db, COLLECTION_NAME, item.id), item).catch(() => {});
+                    });
+                  }
+                })
+                .catch(() => {});
+            }
+          },
+          () => {}
+        );
+      } catch {
+        // Fallback to local cache
+      }
+    }
+
+    return () => {
+      window.removeEventListener(UPDATE_EVENT, handleLocalUpdate);
+      window.removeEventListener("storage", handleLocalUpdate);
+      if (unsubscribeFirestore) {
+        unsubscribeFirestore();
+        listenerInitialized = false;
+      }
+    };
+  },
+};
