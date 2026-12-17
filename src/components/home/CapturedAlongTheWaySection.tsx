@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image as ImageIcon } from "lucide-react";
 import ScrollReveal from "../layout/ScrollReveal";
 import { getOptimizedImageUrl } from "../../utils/imagekit";
@@ -7,6 +7,7 @@ import { CapturedMomentsSkeleton, usePreloadStageDone } from "../ui/Skeleton";
 import {
   capturedMomentsService,
   CapturedMomentItem,
+  getMomentImages,
 } from "../../services/capturedMomentsService";
 
 type BentoRow =
@@ -78,6 +79,193 @@ function MomentImage({
   );
 }
 
+const SLIDE_MS = 700;
+
+/**
+ * Auto-moving photo carousel that fills its card. Slides always move forward (a copy of the
+ * first photo sits after the last one, so the loop never rewinds across every photo).
+ * Pauses on hover, while off-screen or in a background tab, and for reduced-motion users.
+ */
+function MomentCarousel({
+  images,
+  alt,
+  imgClassName,
+  intervalMs = 4500,
+  startDelayMs = 0,
+  dotsClassName = "top-4 right-4 sm:top-5 sm:right-5",
+}: {
+  images: string[];
+  alt: string;
+  imgClassName: string;
+  intervalMs?: number;
+  startDelayMs?: number;
+  dotsClassName?: string;
+}) {
+  const count = images.length;
+  const [position, setPosition] = useState(0); // 0..count (count = copy of the first photo)
+  const [animate, setAnimate] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [inView, setInView] = useState(false);
+  const [started, setStarted] = useState(startDelayMs === 0);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const touchStartX = useRef<number | null>(null);
+
+  const reducedMotion = useMemo(
+    () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+    []
+  );
+
+  // Reset when the photo list changes (e.g. edited in the admin).
+  useEffect(() => {
+    setAnimate(false);
+    setPosition(0);
+  }, [images.join("|")]);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  // Stagger the first move so neighbouring cards don't slide in lockstep.
+  useEffect(() => {
+    if (started || !inView) return;
+    const t = window.setTimeout(() => setStarted(true), startDelayMs);
+    return () => window.clearTimeout(t);
+  }, [inView, started, startDelayMs]);
+
+  const goTo = useCallback(
+    (next: number) => {
+      setAnimate(true);
+      setPosition(next);
+    },
+    []
+  );
+
+  const next = useCallback(() => {
+    setAnimate(true);
+    setPosition((p) => (p >= count ? 1 : p + 1));
+  }, [count]);
+
+  const prev = useCallback(() => {
+    setAnimate(true);
+    setPosition((p) => {
+      const current = p >= count ? 0 : p;
+      return current === 0 ? count - 1 : current - 1;
+    });
+  }, [count]);
+
+  useEffect(() => {
+    if (count < 2 || paused || !inView || !started || reducedMotion) return;
+    const t = window.setInterval(() => {
+      if (!document.hidden) next();
+    }, intervalMs);
+    return () => window.clearInterval(t);
+  }, [count, paused, inView, started, reducedMotion, intervalMs, next, position]);
+
+  // After sliding onto the copy of the first photo, jump back to the real first photo without animating.
+  const handleTransitionEnd = (e: React.TransitionEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || e.propertyName !== "transform") return;
+    if (position >= count) {
+      setAnimate(false);
+      setPosition(0);
+    }
+  };
+
+  // Re-enable animation on the frame after an instant jump.
+  useEffect(() => {
+    if (animate) return;
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => setAnimate(true)));
+    return () => cancelAnimationFrame(id);
+  }, [animate]);
+
+  if (count === 0) {
+    return <MomentImage src="" alt={alt} className={imgClassName} />;
+  }
+
+  if (count === 1) {
+    return <MomentImage src={images[0]} alt={alt} preserveQuality className={imgClassName} />;
+  }
+
+  const activeIndex = position >= count ? 0 : position;
+  const slides = [...images, images[0]];
+
+  return (
+    <div
+      ref={rootRef}
+      className="absolute inset-0 overflow-hidden"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(e) => {
+        const start = touchStartX.current;
+        touchStartX.current = null;
+        if (start === null) return;
+        const dx = (e.changedTouches[0]?.clientX ?? start) - start;
+        if (Math.abs(dx) > 40) (dx < 0 ? next : prev)();
+      }}
+    >
+      <div
+        className="absolute inset-0 flex will-change-transform"
+        style={{
+          transform: `translate3d(${-position * 100}%, 0, 0)`,
+          transition: animate && !reducedMotion ? `transform ${SLIDE_MS}ms cubic-bezier(0.65, 0, 0.35, 1)` : "none",
+        }}
+        onTransitionEnd={handleTransitionEnd}
+      >
+        {slides.map((src, i) => (
+          <div
+            key={`${src}-${i}`}
+            className="relative w-full h-full shrink-0 overflow-hidden"
+            aria-hidden={i !== activeIndex || i === count ? true : undefined}
+          >
+            <MomentImage
+              src={src}
+              alt={i === count ? "" : `${alt} (${i + 1} of ${count})`}
+              preserveQuality
+              className={imgClassName}
+            />
+          </div>
+        ))}
+      </div>
+
+      {/* Dot positioner: shows which photo is on screen; click to jump */}
+      <div
+        className={`absolute z-20 flex items-center gap-1.5 px-2 py-1.5 rounded-full bg-black/35 backdrop-blur-md ${dotsClassName}`}
+        role="tablist"
+        aria-label={`${alt} photos`}
+      >
+        {images.map((_, i) => {
+          const isActive = i === activeIndex;
+          return (
+            <button
+              key={i}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              aria-label={`Show photo ${i + 1} of ${count}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                goTo(i);
+              }}
+              className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                isActive ? "w-4 bg-white" : "w-1.5 bg-white/50 hover:bg-white/80"
+              }`}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function CapturedAlongTheWaySection() {
   const [items, setItems] = useState<CapturedMomentItem[]>(() =>
     capturedMomentsService.getItems()
@@ -122,6 +310,12 @@ export default function CapturedAlongTheWaySection() {
     return !isHomeStageDone ? <CapturedMomentsSkeleton /> : null;
   }
 
+  // Spread carousel start times so cards on screen together don't move in sync.
+  const staggerFor = (id: string) => {
+    const idx = items.findIndex((it) => it.id === id);
+    return 600 + (Math.max(idx, 0) % 4) * 1100;
+  };
+
   const renderCard = (item: CapturedMomentItem, spanClass = "") => {
     const commonCard =
       "group relative w-full text-left border-0 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5";
@@ -132,11 +326,11 @@ export default function CapturedAlongTheWaySection() {
           key={item.id}
           className={`${commonCard} ${spanClass} h-full min-h-[380px] sm:min-h-[430px] md:min-h-[460px] rounded-[24px] sm:rounded-[28px] bg-neutral-900 p-6 sm:p-8 flex flex-col justify-end text-left overflow-hidden`}
         >
-          <MomentImage
-            src={item.imageUrl}
+          <MomentCarousel
+            images={getMomentImages(item)}
             alt={item.title}
-            preserveQuality
-            className="absolute inset-0 w-full h-full object-cover object-center brightness-[1.06] contrast-[1.03] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
+            startDelayMs={staggerFor(item.id)}
+            imgClassName="absolute inset-0 w-full h-full object-cover object-center brightness-[1.06] contrast-[1.03] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
           />
           <div
             aria-hidden="true"
@@ -176,11 +370,11 @@ export default function CapturedAlongTheWaySection() {
           key={item.id}
           className={`${commonCard} ${spanClass} h-full min-h-[380px] sm:min-h-[430px] md:min-h-[460px] rounded-[24px] sm:rounded-[28px] bg-neutral-900 p-6 sm:p-8 flex flex-col justify-end text-left overflow-hidden`}
         >
-          <MomentImage
-            src={item.imageUrl}
+          <MomentCarousel
+            images={getMomentImages(item)}
             alt={item.title}
-            preserveQuality
-            className="absolute inset-0 w-full h-full object-cover object-[center_20%] brightness-[1.06] contrast-[1.03] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
+            startDelayMs={staggerFor(item.id)}
+            imgClassName="absolute inset-0 w-full h-full object-cover object-[center_20%] brightness-[1.06] contrast-[1.03] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
           />
           <div
             aria-hidden="true"
@@ -215,11 +409,11 @@ export default function CapturedAlongTheWaySection() {
           key={item.id}
           className={`${commonCard} min-h-[360px] sm:min-h-[440px] md:min-h-[480px] rounded-[24px] sm:rounded-[28px] bg-neutral-900 p-6 sm:p-10 flex flex-col justify-end text-left overflow-hidden`}
         >
-          <MomentImage
-            src={item.imageUrl}
+          <MomentCarousel
+            images={getMomentImages(item)}
             alt={item.title}
-            preserveQuality
-            className="absolute inset-0 w-full h-full object-cover object-center brightness-110 contrast-[1.03] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
+            startDelayMs={staggerFor(item.id)}
+            imgClassName="absolute inset-0 w-full h-full object-cover object-center brightness-110 contrast-[1.03] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
           />
           <div
             aria-hidden="true"
@@ -251,11 +445,12 @@ export default function CapturedAlongTheWaySection() {
           key={item.id}
           className={`${commonCard} h-[120px] sm:h-[144px] rounded-[20px] sm:rounded-[22px] overflow-hidden flex items-center justify-center text-center bg-neutral-900`}
         >
-          <MomentImage
-            src={item.imageUrl}
+          <MomentCarousel
+            images={getMomentImages(item)}
             alt={item.title}
-            preserveQuality
-            className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
+            startDelayMs={staggerFor(item.id)}
+            imgClassName="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
+            dotsClassName="top-3 right-3"
           />
           <div
             aria-hidden="true"
@@ -281,11 +476,11 @@ export default function CapturedAlongTheWaySection() {
         key={item.id}
         className={`${commonCard} min-h-[340px] sm:min-h-[420px] md:min-h-[460px] rounded-[24px] sm:rounded-[28px] bg-neutral-900 p-6 sm:p-10 flex flex-col justify-end items-center text-center overflow-hidden`}
       >
-        <MomentImage
-          src={item.imageUrl}
+        <MomentCarousel
+          images={getMomentImages(item)}
           alt={item.title}
-          preserveQuality
-          className="absolute inset-0 w-full h-full object-cover object-center brightness-110 contrast-[1.03] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
+          startDelayMs={staggerFor(item.id)}
+          imgClassName="absolute inset-0 w-full h-full object-cover object-center brightness-110 contrast-[1.03] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
         />
         <div
           aria-hidden="true"

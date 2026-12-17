@@ -22,7 +22,10 @@ export interface CapturedMomentItem {
   description: string;
   location?: string;
   date?: string;
+  /** Cover photo (always the first entry of `images`). Kept for older data and the asset preloader. */
   imageUrl: string;
+  /** All photos shown in the card's carousel, in display order. */
+  images?: string[];
   layout: CapturedMomentLayout;
   order: number;
   updatedAt?: string;
@@ -105,19 +108,37 @@ const UPDATE_EVENT = "portfolio_captured_moments_update";
 
 let listenerInitialized = false;
 
+/** Ordered, de-duplicated list of a card's photos (falls back to the single cover photo). */
+export function getMomentImages(item: Pick<CapturedMomentItem, "images" | "imageUrl">): string[] {
+  const list = Array.isArray(item.images) ? item.images.filter((u) => typeof u === "string" && u) : [];
+  const source = list.length > 0 ? list : item.imageUrl ? [item.imageUrl] : [];
+  return Array.from(new Set(source));
+}
+
+/** Keeps `imageUrl` (cover) in step with the first photo of `images`. */
+function withImages(images: string[]): Pick<CapturedMomentItem, "images" | "imageUrl"> {
+  const clean = Array.from(new Set(images.filter(Boolean)));
+  return { images: clean, imageUrl: clean[0] || "" };
+}
+
 function normalizeItems(raw: CapturedMomentItem[]): CapturedMomentItem[] {
   const defaultsById = new Map(DEFAULT_CAPTURED_MOMENTS.map((d) => [d.id, d]));
   return raw
     .map((item, idx) => {
       const def = defaultsById.get(item.id);
+      const images = getMomentImages(item);
       return {
         ...item,
-        imageUrl: item.imageUrl || def?.imageUrl || "",
+        ...withImages(images.length > 0 ? images : def?.imageUrl ? [def.imageUrl] : []),
         layout: item.layout || def?.layout || "split-framed",
         order: typeof item.order === "number" ? item.order : idx,
       };
     })
     .sort((a, b) => a.order - b.order);
+}
+
+function isCloudAsset(url?: string): boolean {
+  return Boolean(url && url.includes("imagekit.com"));
 }
 
 function initStorage() {
@@ -192,35 +213,68 @@ export const capturedMomentsService = {
     return updated;
   },
 
-  async uploadItemPhoto(id: string, file: File): Promise<string> {
-    const current = this.getItems();
-    const existing = current.find((i) => i.id === id);
-    const prevUrl = existing?.imageUrl;
-
-    const publicId = `${id}_${Date.now()}`;
+  async uploadPhotoFile(id: string, file: File): Promise<string> {
+    const publicId = `${id}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const uploadedUrl = await uploadImageToImageKit(file, "captured_moments", publicId);
     if (!uploadedUrl) {
       throw new Error("Failed to upload photo to cloud storage.");
     }
+    return uploadedUrl;
+  },
 
-    if (prevUrl && prevUrl !== uploadedUrl && prevUrl.includes("imagekit.com")) {
+  getImages(id: string): string[] {
+    const existing = this.getItems().find((i) => i.id === id);
+    return existing ? getMomentImages(existing) : [];
+  },
+
+  /** Uploads a photo and adds it to the end of the card's carousel. */
+  async addItemPhoto(id: string, file: File): Promise<string> {
+    const uploadedUrl = await this.uploadPhotoFile(id, file);
+    // Read the list after the upload so parallel/sequential uploads never overwrite each other.
+    await this.updateItem(id, withImages([...this.getImages(id), uploadedUrl]));
+    return uploadedUrl;
+  },
+
+  /** Uploads a photo and puts it in place of the photo at `index`. */
+  async replaceItemPhoto(id: string, index: number, file: File): Promise<string> {
+    const uploadedUrl = await this.uploadPhotoFile(id, file);
+    const images = this.getImages(id);
+    const prevUrl = images[index];
+    if (index >= 0 && index < images.length) images[index] = uploadedUrl;
+    else images.push(uploadedUrl);
+    if (prevUrl && prevUrl !== uploadedUrl && isCloudAsset(prevUrl)) {
       deleteImageFromImageKit(prevUrl).catch(() => {});
     }
-
-    await this.updateItem(id, { imageUrl: uploadedUrl });
+    await this.updateItem(id, withImages(images));
     return uploadedUrl;
+  },
+
+  async removeItemPhoto(id: string, index: number): Promise<CapturedMomentItem[]> {
+    const images = this.getImages(id);
+    const [removed] = images.splice(index, 1);
+    if (removed && isCloudAsset(removed)) {
+      deleteImageFromImageKit(removed).catch(() => {});
+    }
+    return this.updateItem(id, withImages(images));
+  },
+
+  /** Moves a photo to a new position (position 0 is the cover). */
+  async moveItemPhoto(id: string, from: number, to: number): Promise<CapturedMomentItem[]> {
+    const images = this.getImages(id);
+    if (from < 0 || from >= images.length || to < 0 || to >= images.length || from === to) {
+      return this.getItems();
+    }
+    const [moved] = images.splice(from, 1);
+    images.splice(to, 0, moved);
+    return this.updateItem(id, withImages(images));
   },
 
   async resetItemPhoto(id: string): Promise<CapturedMomentItem[]> {
     const def = DEFAULT_CAPTURED_MOMENTS.find((d) => d.id === id);
-    const current = this.getItems();
-    const existing = current.find((i) => i.id === id);
-
-    if (existing?.imageUrl && existing.imageUrl.includes("imagekit.com")) {
-      deleteImageFromImageKit(existing.imageUrl).catch(() => {});
-    }
-
-    return this.updateItem(id, { imageUrl: def?.imageUrl || "" });
+    this.getImages(id).forEach((url) => {
+      if (isCloudAsset(url)) deleteImageFromImageKit(url).catch(() => {});
+    });
+    return this.updateItem(id, withImages(def?.imageUrl ? [def.imageUrl] : []));
   },
 
   async addItem(
@@ -242,8 +296,10 @@ export const capturedMomentsService = {
     const target = current.find((i) => i.id === id);
     const remaining = current.filter((i) => i.id !== id).map((item, idx) => ({ ...item, order: idx }));
 
-    if (target?.imageUrl && target.imageUrl.includes("imagekit.com")) {
-      deleteImageFromImageKit(target.imageUrl).catch(() => {});
+    if (target) {
+      getMomentImages(target).forEach((url) => {
+        if (isCloudAsset(url)) deleteImageFromImageKit(url).catch(() => {});
+      });
     }
 
     if (isFirebaseConfigured && db) {

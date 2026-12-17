@@ -11,6 +11,10 @@ import {
   Crop,
   ChevronUp,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Star,
+  X,
 } from "lucide-react";
 import { getOptimizedImageUrl } from "../../utils/imagekit";
 import ThumbnailCropModal from "./ThumbnailCropModal";
@@ -19,6 +23,7 @@ import {
   CapturedMomentItem,
   CapturedMomentLayout,
   CAPTURED_LAYOUT_OPTIONS,
+  getMomentImages,
 } from "../../services/capturedMomentsService";
 
 interface CapturedMomentsAdminPanelProps {
@@ -27,6 +32,8 @@ interface CapturedMomentsAdminPanelProps {
 
 interface CropTarget {
   itemId: string;
+  /** Photo position to replace; undefined adds a new photo to the carousel. */
+  replaceIndex?: number;
   src: string;
   fileName: string;
   fileType: string;
@@ -50,7 +57,11 @@ export default function CapturedMomentsAdminPanel({
   const [uploadingMap, setUploadingMap] = useState<Record<string, boolean>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
   const [cropTarget, setCropTarget] = useState<CropTarget | null>(null);
+  const [uploadLabel, setUploadLabel] = useState<Record<string, string>>({});
+  // Which photo each card's preview shows in the admin
+  const [selectedPhoto, setSelectedPhoto] = useState<Record<string, number>>({});
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const replaceInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => {
     const unsubscribe = capturedMomentsService.initListener((nextItems) => {
@@ -68,35 +79,56 @@ export default function CapturedMomentsAdminPanel({
     });
   };
 
-  const uploadFileToCard = async (itemId: string, file: File) => {
-    setUploadingMap((prev) => ({ ...prev, [itemId]: true }));
+  const setBusy = (itemId: string, busy: boolean, label = "") => {
+    setUploadingMap((prev) => ({ ...prev, [itemId]: busy }));
+    setUploadLabel((prev) => ({ ...prev, [itemId]: label }));
+  };
+
+  /** Adds files to the end of the card's carousel (one by one, so order is kept). */
+  const addFilesToCard = async (itemId: string, files: File[]) => {
+    if (files.length === 0) return;
+    const startCount = capturedMomentsService.getImages(itemId).length;
+    let added = 0;
     try {
-      await capturedMomentsService.uploadItemPhoto(itemId, file);
+      for (let i = 0; i < files.length; i++) {
+        setBusy(itemId, true, files.length > 1 ? `Uploading ${i + 1} of ${files.length}…` : "Uploading photo…");
+        await capturedMomentsService.addItemPhoto(itemId, files[i]);
+        added++;
+      }
       setItems(capturedMomentsService.getItems());
-      showToast("Moment photo uploaded and synced!", "success");
+      setSelectedPhoto((prev) => ({ ...prev, [itemId]: startCount + added - 1 }));
+      showToast(added > 1 ? `${added} photos added to the carousel` : "Photo added to the carousel", "success");
     } catch (err: any) {
-      showToast(err?.message || "Failed to upload photo", "error");
+      setItems(capturedMomentsService.getItems());
+      showToast(
+        (added > 0 ? `${added} uploaded, then: ` : "") + (err?.message || "Failed to upload photo"),
+        "error"
+      );
     } finally {
-      setUploadingMap((prev) => ({ ...prev, [itemId]: false }));
-      const inputEl = fileInputRefs.current[itemId];
-      if (inputEl) inputEl.value = "";
+      setBusy(itemId, false);
     }
   };
 
-  const handleFileSelected = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    item: CapturedMomentItem
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.type === "image/gif" || file.name.toLowerCase().endsWith(".gif")) {
-      void uploadFileToCard(item.id, file);
-      return;
+  const replaceFileOnCard = async (itemId: string, index: number, file: File) => {
+    setBusy(itemId, true, "Uploading photo…");
+    try {
+      await capturedMomentsService.replaceItemPhoto(itemId, index, file);
+      setItems(capturedMomentsService.getItems());
+      setSelectedPhoto((prev) => ({ ...prev, [itemId]: index }));
+      showToast("Photo replaced", "success");
+    } catch (err: any) {
+      showToast(err?.message || "Failed to upload photo", "error");
+    } finally {
+      setBusy(itemId, false);
     }
+  };
 
+  const isGif = (file: File) => file.type === "image/gif" || file.name.toLowerCase().endsWith(".gif");
+
+  const openCropForFile = (item: CapturedMomentItem, file: File, replaceIndex?: number) => {
     setCropTarget({
       itemId: item.id,
+      replaceIndex,
       src: URL.createObjectURL(file),
       fileName: file.name,
       fileType: file.type || "image/jpeg",
@@ -104,32 +136,78 @@ export default function CapturedMomentsAdminPanel({
       revokeOnClose: true,
       defaultPresetId: getDefaultPresetForLayout(item.layout),
     });
-
-    if (e.target) e.target.value = "";
   };
 
-  const handleOpenRecrop = (item: CapturedMomentItem) => {
-    if (!item.imageUrl || uploadingMap[item.id]) return;
+  /** "Add photos": one file opens the crop tool; several files upload straight away. */
+  const handleAddFilesSelected = (e: React.ChangeEvent<HTMLInputElement>, item: CapturedMomentItem) => {
+    const files: File[] = e.target.files ? Array.from(e.target.files) : [];
+    if (e.target) e.target.value = "";
+    if (files.length === 0) return;
+    if (files.length === 1 && !isGif(files[0])) {
+      openCropForFile(item, files[0]);
+      return;
+    }
+    void addFilesToCard(item.id, files);
+  };
+
+  const handleReplaceFileSelected = (e: React.ChangeEvent<HTMLInputElement>, item: CapturedMomentItem) => {
+    const file = e.target.files?.[0];
+    if (e.target) e.target.value = "";
+    if (!file) return;
+    const index = selectedPhoto[item.id] ?? 0;
+    if (isGif(file)) {
+      void replaceFileOnCard(item.id, index, file);
+      return;
+    }
+    openCropForFile(item, file, index);
+  };
+
+  const handleOpenRecrop = (item: CapturedMomentItem, index: number) => {
+    const src = getMomentImages(item)[index];
+    if (!src || uploadingMap[item.id]) return;
     setCropTarget({
       itemId: item.id,
-      src: item.imageUrl,
-      fileName: `${item.id}.jpg`,
-      fileType: item.imageUrl.toLowerCase().includes(".png") ? "image/png" : "image/jpeg",
+      replaceIndex: index,
+      src,
+      fileName: `${item.id}_${index + 1}.jpg`,
+      fileType: src.toLowerCase().includes(".png") ? "image/png" : "image/jpeg",
       revokeOnClose: false,
       defaultPresetId: getDefaultPresetForLayout(item.layout),
     });
   };
 
+  const handleRemovePhoto = async (item: CapturedMomentItem, index: number) => {
+    setBusy(item.id, true, "Removing photo…");
+    try {
+      const updated = await capturedMomentsService.removeItemPhoto(item.id, index);
+      setItems(updated);
+      setSelectedPhoto((prev) => ({ ...prev, [item.id]: Math.max(0, index - 1) }));
+      showToast("Photo removed from the carousel", "success");
+    } catch {
+      showToast("Could not remove photo", "error");
+    } finally {
+      setBusy(item.id, false);
+    }
+  };
+
+  const handleMovePhoto = async (item: CapturedMomentItem, from: number, to: number) => {
+    const updated = await capturedMomentsService.moveItemPhoto(item.id, from, to);
+    setItems(updated);
+    setSelectedPhoto((prev) => ({ ...prev, [item.id]: to }));
+    showToast(to === 0 ? "Set as cover photo" : "Photo order updated", "success");
+  };
+
   const handleResetPhoto = async (itemId: string) => {
-    setUploadingMap((prev) => ({ ...prev, [itemId]: true }));
+    setBusy(itemId, true, "Resetting…");
     try {
       const updated = await capturedMomentsService.resetItemPhoto(itemId);
       setItems(updated);
-      showToast("Photo reset to default", "success");
+      setSelectedPhoto((prev) => ({ ...prev, [itemId]: 0 }));
+      showToast("Photos reset to default", "success");
     } catch {
-      showToast("Could not reset photo", "error");
+      showToast("Could not reset photos", "error");
     } finally {
-      setUploadingMap((prev) => ({ ...prev, [itemId]: false }));
+      setBusy(itemId, false);
     }
   };
 
@@ -212,7 +290,7 @@ export default function CapturedMomentsAdminPanel({
             <span>Captured Along the Way (Events &amp; Moments)</span>
           </h3>
           <p className="text-xs text-[var(--ink-soft)] font-sans mt-1">
-            Upload photos, crop to fit, and edit titles or descriptions for the &quot;Captured Along the Way&quot; section on the Home page.
+            Add one or more photos per card (several photos play as a moving carousel with dots), crop to fit, reorder, and edit titles or descriptions for the &quot;Captured Along the Way&quot; section on the Home page.
           </p>
         </div>
 
@@ -231,6 +309,10 @@ export default function CapturedMomentsAdminPanel({
         {items.map((item, index) => {
           const isUploading = Boolean(uploadingMap[item.id]);
           const isSaving = savingId === item.id;
+          const photos = getMomentImages(item);
+          const activePhoto = Math.min(selectedPhoto[item.id] ?? 0, Math.max(photos.length - 1, 0));
+          const activeSrc = photos[activePhoto];
+          const isDefaultCard = item.id.startsWith("captured_") && !/^captured_\d+$/.test(item.id);
 
           return (
             <div
@@ -282,29 +364,29 @@ export default function CapturedMomentsAdminPanel({
                   </div>
                 </div>
 
-                {/* Image Preview & Upload Controls */}
+                {/* Photo Preview (selected photo) */}
                 <div className="aspect-[16/10] w-full rounded-xl overflow-hidden bg-[var(--card)] border border-[var(--line)] relative group flex items-center justify-center">
-                  {item.imageUrl ? (
+                  {activeSrc ? (
                     <>
                       <img
-                        src={getOptimizedImageUrl(item.imageUrl, 700)}
-                        alt={item.title}
+                        src={getOptimizedImageUrl(activeSrc, 700)}
+                        alt={`${item.title} (${activePhoto + 1} of ${photos.length})`}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                       />
-                      <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 flex-wrap p-3">
+                      <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center justify-center gap-2 flex-wrap p-3">
                         <button
                           type="button"
-                          onClick={() => fileInputRefs.current[item.id]?.click()}
+                          onClick={() => replaceInputRefs.current[item.id]?.click()}
                           disabled={isUploading}
                           className="px-3 py-1.5 rounded-lg bg-white text-neutral-900 hover:bg-neutral-100 text-xs font-sans font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow whitespace-nowrap"
                         >
                           <RefreshCw size={12} />
-                          <span>Replace Photo</span>
+                          <span>Replace</span>
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleOpenRecrop(item)}
+                          onClick={() => handleOpenRecrop(item, activePhoto)}
                           disabled={isUploading}
                           className="px-3 py-1.5 rounded-lg bg-white/90 text-neutral-900 hover:bg-white text-xs font-sans font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow whitespace-nowrap"
                         >
@@ -313,14 +395,49 @@ export default function CapturedMomentsAdminPanel({
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleResetPhoto(item.id)}
+                          onClick={() => void handleRemovePhoto(item, activePhoto)}
                           disabled={isUploading}
-                          title="Reset to default photo"
-                          className="p-1.5 rounded-lg bg-neutral-800/90 hover:bg-neutral-700 text-white text-xs transition-colors cursor-pointer shadow"
+                          title="Remove this photo from the carousel"
+                          className="px-3 py-1.5 rounded-lg bg-red-500/90 hover:bg-red-500 text-white text-xs font-sans font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow whitespace-nowrap"
                         >
-                          <RotateCcw size={13} />
+                          <X size={12} />
+                          <span>Remove</span>
                         </button>
+                        {isDefaultCard && (
+                          <button
+                            type="button"
+                            onClick={() => void handleResetPhoto(item.id)}
+                            disabled={isUploading}
+                            title="Reset to the default photo"
+                            className="p-1.5 rounded-lg bg-neutral-800/90 hover:bg-neutral-700 text-white text-xs transition-colors cursor-pointer shadow"
+                          >
+                            <RotateCcw size={13} />
+                          </button>
+                        )}
                       </div>
+
+                      {activePhoto === 0 && (
+                        <span className="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-[10px] font-sans font-semibold text-white inline-flex items-center gap-1">
+                          <Star size={10} className="fill-current" /> Cover
+                        </span>
+                      )}
+
+                      {/* Dot positioner, as shown on the site */}
+                      {photos.length > 1 && (
+                        <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5 px-2 py-1.5 rounded-full bg-black/40 backdrop-blur-md">
+                          {photos.map((_, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              aria-label={`Show photo ${i + 1} of ${photos.length}`}
+                              onClick={() => setSelectedPhoto((prev) => ({ ...prev, [item.id]: i }))}
+                              className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                                i === activePhoto ? "w-4 bg-white" : "w-1.5 bg-white/50 hover:bg-white/80"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </>
                   ) : (
                     <button
@@ -331,26 +448,113 @@ export default function CapturedMomentsAdminPanel({
                     >
                       <ImageIcon size={26} className="mx-auto opacity-50" />
                       <span className="text-xs font-sans font-medium">
-                        Click to upload event photo
+                        Click to upload event photos
                       </span>
+                      <span className="text-[11px] font-sans opacity-70">Select several to make a carousel</span>
                     </button>
                   )}
 
                   {isUploading && (
                     <div className="absolute inset-0 z-20 bg-black/75 backdrop-blur-xs flex flex-col items-center justify-center gap-1.5 p-3 text-white">
                       <Loader2 size={20} className="animate-spin text-white" />
-                      <span className="text-xs font-sans font-medium">Uploading photo…</span>
+                      <span className="text-xs font-sans font-medium">{uploadLabel[item.id] || "Uploading photo…"}</span>
                     </div>
                   )}
+                </div>
+
+                {/* Carousel photo strip: select, reorder, set cover, add more */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-sans font-medium text-[var(--ink-soft)]">
+                      Carousel photos{" "}
+                      <span className="tabular-nums text-[var(--ink)]">({photos.length})</span>
+                      {photos.length > 1 && <span className="opacity-70"> · first photo is the cover</span>}
+                    </span>
+                    {photos.length > 1 && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          disabled={activePhoto === 0 || isUploading}
+                          onClick={() => void handleMovePhoto(item, activePhoto, activePhoto - 1)}
+                          title="Move photo earlier"
+                          className="p-1 rounded-md border border-[var(--line)] text-[var(--ink-soft)] hover:text-[var(--ink)] disabled:opacity-30 cursor-pointer transition-colors"
+                        >
+                          <ChevronLeft size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={activePhoto === photos.length - 1 || isUploading}
+                          onClick={() => void handleMovePhoto(item, activePhoto, activePhoto + 1)}
+                          title="Move photo later"
+                          className="p-1 rounded-md border border-[var(--line)] text-[var(--ink-soft)] hover:text-[var(--ink)] disabled:opacity-30 cursor-pointer transition-colors"
+                        >
+                          <ChevronRight size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={activePhoto === 0 || isUploading}
+                          onClick={() => void handleMovePhoto(item, activePhoto, 0)}
+                          title="Make this the cover photo"
+                          className="px-2 py-1 rounded-md border border-[var(--line)] text-[10.5px] font-sans font-medium text-[var(--ink-soft)] hover:text-[var(--ink)] disabled:opacity-30 cursor-pointer transition-colors inline-flex items-center gap-1"
+                        >
+                          <Star size={10} />
+                          Set cover
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                    {photos.map((src, i) => (
+                      <button
+                        key={`${src}-${i}`}
+                        type="button"
+                        onClick={() => setSelectedPhoto((prev) => ({ ...prev, [item.id]: i }))}
+                        title={`Photo ${i + 1}${i === 0 ? " (cover)" : ""}`}
+                        className={`relative w-16 h-11 shrink-0 rounded-lg overflow-hidden border-2 transition-colors cursor-pointer ${
+                          i === activePhoto ? "border-[var(--blue)]" : "border-transparent hover:border-[var(--line)]"
+                        }`}
+                      >
+                        <img
+                          src={getOptimizedImageUrl(src, 160)}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute bottom-0.5 left-0.5 px-1 rounded bg-black/60 text-[9px] font-mono text-white tabular-nums">
+                          {i + 1}
+                        </span>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => fileInputRefs.current[item.id]?.click()}
+                      disabled={isUploading}
+                      title="Add photos to this carousel"
+                      className="w-16 h-11 shrink-0 rounded-lg border border-dashed border-[var(--line)] text-[var(--ink-soft)] hover:text-[var(--blue)] hover:border-[var(--blue)] transition-colors cursor-pointer flex items-center justify-center"
+                    >
+                      <Plus size={16} />
+                    </button>
+                  </div>
                 </div>
 
                 <input
                   type="file"
                   accept="image/*"
+                  multiple
                   ref={(el) => {
                     fileInputRefs.current[item.id] = el;
                   }}
-                  onChange={(e) => handleFileSelected(e, item)}
+                  onChange={(e) => handleAddFilesSelected(e, item)}
+                  className="hidden"
+                />
+                <input
+                  type="file"
+                  accept="image/*"
+                  ref={(el) => {
+                    replaceInputRefs.current[item.id] = el;
+                  }}
+                  onChange={(e) => handleReplaceFileSelected(e, item)}
                   className="hidden"
                 />
 
@@ -457,7 +661,7 @@ export default function CapturedMomentsAdminPanel({
                   disabled={isUploading}
                   className="px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs font-sans font-medium text-[var(--ink)] hover:bg-[var(--card)] transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Upload Image
+                  Add Photos
                 </button>
 
                 <button
@@ -492,16 +696,19 @@ export default function CapturedMomentsAdminPanel({
           onSkip={
             cropTarget.originalFile
               ? () => {
-                  const { itemId, originalFile } = cropTarget;
+                  const { itemId, originalFile, replaceIndex } = cropTarget;
                   closeCropModal();
-                  if (originalFile) void uploadFileToCard(itemId, originalFile);
+                  if (!originalFile) return;
+                  if (replaceIndex === undefined) void addFilesToCard(itemId, [originalFile]);
+                  else void replaceFileOnCard(itemId, replaceIndex, originalFile);
                 }
               : undefined
           }
           onConfirm={async (croppedFile) => {
-            const { itemId } = cropTarget;
+            const { itemId, replaceIndex } = cropTarget;
             closeCropModal();
-            await uploadFileToCard(itemId, croppedFile);
+            if (replaceIndex === undefined) await addFilesToCard(itemId, [croppedFile]);
+            else await replaceFileOnCard(itemId, replaceIndex, croppedFile);
           }}
         />
       )}
