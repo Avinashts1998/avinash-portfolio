@@ -177,11 +177,23 @@ export default function CapturedMomentsAdminPanel({
   };
 
   const handleRemovePhoto = async (item: CapturedMomentItem, index: number) => {
+    const total = getMomentImages(item).length;
+    const message =
+      total <= 1
+        ? `Delete the only photo from "${item.title || "this card"}"? The card will show an empty placeholder until you add a new one.`
+        : `Delete photo ${index + 1} of ${total} from "${item.title || "this card"}"?`;
+    if (!window.confirm(message)) return;
+
     setBusy(item.id, true, "Removing photo…");
     try {
       const updated = await capturedMomentsService.removeItemPhoto(item.id, index);
       setItems(updated);
-      setSelectedPhoto((prev) => ({ ...prev, [item.id]: Math.max(0, index - 1) }));
+      setSelectedPhoto((prev) => {
+        const current = prev[item.id] ?? 0;
+        // Keep the same photo selected when an earlier one is removed
+        const next = index < current ? current - 1 : index === current ? Math.max(0, index - 1) : current;
+        return { ...prev, [item.id]: next };
+      });
       showToast("Photo removed from the carousel", "success");
     } catch {
       showToast("Could not remove photo", "error");
@@ -506,25 +518,37 @@ export default function CapturedMomentsAdminPanel({
 
                   <div className="flex items-center gap-2 overflow-x-auto pb-1">
                     {photos.map((src, i) => (
-                      <button
-                        key={`${src}-${i}`}
-                        type="button"
-                        onClick={() => setSelectedPhoto((prev) => ({ ...prev, [item.id]: i }))}
-                        title={`Photo ${i + 1}${i === 0 ? " (cover)" : ""}`}
-                        className={`relative w-16 h-11 shrink-0 rounded-lg overflow-hidden border-2 transition-colors cursor-pointer ${
-                          i === activePhoto ? "border-[var(--blue)]" : "border-transparent hover:border-[var(--line)]"
-                        }`}
-                      >
-                        <img
-                          src={getOptimizedImageUrl(src, 160)}
-                          alt=""
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                        <span className="absolute bottom-0.5 left-0.5 px-1 rounded bg-black/60 text-[9px] font-mono text-white tabular-nums">
-                          {i + 1}
-                        </span>
-                      </button>
+                      <div key={`${src}-${i}`} className="relative w-16 h-11 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPhoto((prev) => ({ ...prev, [item.id]: i }))}
+                          title={`Photo ${i + 1}${i === 0 ? " (cover)" : ""}`}
+                          className={`relative w-full h-full rounded-lg overflow-hidden border-2 transition-colors cursor-pointer ${
+                            i === activePhoto ? "border-[var(--blue)]" : "border-transparent hover:border-[var(--line)]"
+                          }`}
+                        >
+                          <img
+                            src={getOptimizedImageUrl(src, 160)}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute bottom-0.5 left-0.5 px-1 rounded bg-black/60 text-[9px] font-mono text-white tabular-nums">
+                            {i + 1}
+                          </span>
+                        </button>
+                        {/* Delete this photo */}
+                        <button
+                          type="button"
+                          onClick={() => void handleRemovePhoto(item, i)}
+                          disabled={isUploading}
+                          title={`Delete photo ${i + 1}`}
+                          aria-label={`Delete photo ${i + 1}`}
+                          className="absolute top-1 right-1 w-[18px] h-[18px] rounded-full bg-black/65 hover:bg-red-500 text-white flex items-center justify-center shadow transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <X size={11} strokeWidth={2.75} />
+                        </button>
+                      </div>
                     ))}
                     <button
                       type="button"
