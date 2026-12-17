@@ -84,6 +84,19 @@ function isAllowedMediaFetchUrl(rawUrl: string, urlEndpoint: string): boolean {
   }
 }
 
+/** Names (never values) of the ImageKit variables this deployment is missing, plus where it runs. */
+function describeMissingImageKitEnv(need: { urlEndpoint?: string; publicKey?: string; privateKey?: string }, keys: ("urlEndpoint" | "publicKey" | "privateKey")[]): string {
+  const names: Record<string, string> = {
+    urlEndpoint: "IMAGEKIT_URL_ENDPOINT",
+    publicKey: "IMAGEKIT_PUBLIC_KEY",
+    privateKey: "IMAGEKIT_PRIVATE_KEY",
+  };
+  const missing = keys.filter((k) => !need[k]).map((k) => names[k]);
+  const env = process.env.VERCEL_ENV || "unknown";
+  const host = process.env.VERCEL_URL ? ` (${process.env.VERCEL_URL})` : "";
+  return `ImageKit is not configured on this deployment: missing ${missing.join(", ") || "variables"} in the Vercel "${env}" environment${host}. Add them in Vercel → Settings → Environment Variables for ${env === "production" ? "Production" : env === "preview" ? "Preview" : "this environment"}, then redeploy.`;
+}
+
 export default async function handler(req: ApiReq, res: ApiRes) {
   res.setHeader("Access-Control-Allow-Methods", "POST,OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept");
@@ -106,8 +119,7 @@ export default async function handler(req: ApiReq, res: ApiRes) {
     if (!configured || !privateKey) {
       return res.status(503).json({
         error: "IMAGEKIT_NOT_CONFIGURED",
-        message:
-          "ImageKit is not configured on the server. Add IMAGEKIT_URL_ENDPOINT, IMAGEKIT_PUBLIC_KEY, and IMAGEKIT_PRIVATE_KEY to your environment variables.",
+        message: describeMissingImageKitEnv({ urlEndpoint, privateKey }, ["urlEndpoint", "privateKey"]),
       });
     }
 
