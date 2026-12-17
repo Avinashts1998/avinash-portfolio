@@ -781,7 +781,7 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
         {/* Main Floating Capsule */}
         <div
           ref={capsuleRef}
-          className={`relative h-[46px] sm:h-[52px] 2xl:h-[56px] flex items-center justify-between p-1.5 2xl:p-2 rounded-full transition-[background-color,border-color,box-shadow] duration-200 ease-out flex-1 min-w-0 min-[769px]:flex-initial min-[769px]:w-[740px] 2xl:min-[769px]:w-[800px] backdrop-blur-xl transform-gpu pointer-events-auto ${
+          className={`relative h-[46px] sm:h-[52px] 2xl:h-[56px] flex items-center justify-between p-1.5 2xl:p-2 rounded-full transition-[background-color,border-color,box-shadow] duration-200 ease-out flex-1 min-w-0 min-[769px]:flex-initial min-[769px]:w-[740px] min-[1100px]:w-[830px] 2xl:min-[769px]:w-[900px] backdrop-blur-xl transform-gpu pointer-events-auto ${
             isSearchActive
               ? "bg-white/95 dark:bg-[#18181b]/95 border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_30px_rgba(0,0,0,0.18)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.5)]"
               : "bg-white/50 dark:bg-[#18181b]/50 border border-black/[0.06] dark:border-white/[0.08] shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
@@ -819,7 +819,7 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
             <form
               onSubmit={handleSearchSubmit}
               autoComplete="off"
-              className={`relative flex items-center gap-1 sm:gap-1.5 flex-1 min-w-0 max-[768px]:max-w-none min-[769px]:max-w-[270px] 2xl:max-w-[290px] mr-1 sm:mr-1.5 h-[32px] sm:h-[34px] rounded-full pl-[3px] pr-1.5 sm:pr-[7px] transition-all duration-200 ease-out border-0 border-none outline-none ring-0 ${
+              className={`relative flex items-center gap-1 sm:gap-1.5 flex-1 min-w-0 max-[768px]:max-w-none min-[769px]:max-w-[270px] min-[1100px]:max-w-[360px] 2xl:max-w-[390px] mr-1 sm:mr-1.5 h-[32px] sm:h-[34px] rounded-full pl-[3px] min-[769px]:pl-2 pr-1.5 sm:pr-[7px] min-[769px]:pr-[5px]! transition-all duration-200 ease-out border-0 border-none outline-none ring-0 ${
                 isInputFocused || showSuggestions
                   ? "bg-black/[0.04] dark:bg-white/[0.08]"
                   : "bg-transparent"
@@ -865,7 +865,7 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
                   }
                 }}
                 placeholder="Ask AI about Avinash's works..."
-                className={`flex-1 min-w-0 bg-transparent border-none text-[12px] focus:outline-none font-sans font-medium h-full no-focus-outline caret-neutral-900 dark:caret-neutral-100 transition-colors duration-150 px-0.5 sm:px-1 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden ${
+                className={`flex-1 min-w-0 bg-transparent border-none text-[12px] min-[769px]:text-[13px] focus:outline-none font-sans font-medium h-full no-focus-outline caret-neutral-900 dark:caret-neutral-100 transition-colors duration-150 px-0.5 sm:px-1 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden ${
                   showSuggestions
                     ? "text-black dark:text-white placeholder-neutral-600 dark:placeholder-neutral-300"
                     : "text-neutral-900 dark:text-neutral-100 placeholder-neutral-600 dark:placeholder-neutral-300"
@@ -873,7 +873,8 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
               />
 
               {/* Arrow button visible at right to send text to AI: arrow towards top, hidden in mobile view */}
-              {(isInputFocused || showSuggestions || query.trim().length > 0) && (
+              {/* Only while the field is focused (the button's onMouseDown keeps focus, so clicking it still sends) */}
+              {isInputFocused && (
                 <button
                   type="submit"
                   onMouseDown={(e) => {
@@ -885,11 +886,11 @@ export default function Navbar({ isSearchOpen, setIsSearchOpen }: NavbarProps = 
                   aria-label="Send question to AI"
                   className={`hidden min-[769px]:flex ml-auto shrink-0 items-center justify-center rounded-full transition-all duration-200 ${
                     query.trim().length > 0
-                      ? "w-[22px] h-[22px] bg-[#2444f0] text-white hover:bg-[#1a35c8] dark:bg-[#4278ff] dark:hover:bg-[#2e65ff] hover:scale-105 active:scale-95 shadow-2xs cursor-pointer"
-                      : "w-[22px] h-[22px] bg-[#2444f0] text-white opacity-45 cursor-not-allowed"
+                      ? "w-[24px] h-[24px] bg-[#2444f0] text-white hover:bg-[#1a35c8] dark:bg-[#4278ff] dark:hover:bg-[#2e65ff] hover:scale-105 active:scale-95 shadow-2xs cursor-pointer"
+                      : "w-[24px] h-[24px] bg-[#2444f0] text-white opacity-45 cursor-not-allowed"
                   }`}
                 >
-                  <ArrowUp size={12} strokeWidth={2.5} />
+                  <ArrowUp size={13} strokeWidth={2.5} />
                 </button>
               )}
             </form>
