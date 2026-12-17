@@ -14,6 +14,8 @@ const ImageKitStatusPanel: React.FC<ImageKitStatusPanelProps> = ({ showToast }) 
   const [config, setConfig] = useState<ImageKitConfig | null>(null);
   const [fileCount, setFileCount] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const isLocalHost =
+    typeof window !== "undefined" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
 
   const refreshStatus = async (silent = false) => {
     setIsLoading(true);
@@ -76,12 +78,23 @@ const ImageKitStatusPanel: React.FC<ImageKitStatusPanelProps> = ({ showToast }) 
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-start gap-3">
           <AlertTriangle size={18} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <div className="space-y-1 text-xs font-sans text-[var(--ink)]">
-            <p className="font-semibold">ImageKit secrets required</p>
+            <p className="font-semibold">ImageKit keys not found on this server</p>
             <p className="text-[var(--ink-soft)] leading-relaxed">
-              Add <code className="font-mono text-[11px] text-[var(--ink)]">IMAGEKIT_URL_ENDPOINT</code>,{" "}
+              Set <code className="font-mono text-[11px] text-[var(--ink)]">IMAGEKIT_URL_ENDPOINT</code>,{" "}
               <code className="font-mono text-[11px] text-[var(--ink)]">IMAGEKIT_PUBLIC_KEY</code>, and{" "}
-              <code className="font-mono text-[11px] text-[var(--ink)]">IMAGEKIT_PRIVATE_KEY</code> in AI Studio{" "}
-              <strong>Settings → Secrets</strong>, then click Refresh Status.
+              <code className="font-mono text-[11px] text-[var(--ink)]">IMAGEKIT_PRIVATE_KEY</code>{" "}
+              {isLocalHost ? (
+                <>
+                  in the project&apos;s <code className="font-mono text-[11px] text-[var(--ink)]">.env</code> file, then
+                  restart <code className="font-mono text-[11px] text-[var(--ink)]">npm run dev</code> and click Refresh
+                  Status.
+                </>
+              ) : (
+                <>
+                  in <strong>Vercel → Settings → Environment Variables</strong> (for this deployment&apos;s environment,
+                  Production or Preview), redeploy, then click Refresh Status.
+                </>
+              )}
             </p>
           </div>
         </div>
