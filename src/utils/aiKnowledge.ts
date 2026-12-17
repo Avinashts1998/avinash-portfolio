@@ -1,4 +1,4 @@
-import { portfolioQA, type PortfolioQAItem } from "../feeders/ai-feeder-predata";
+import { portfolioQA, type PortfolioQAItem } from "../feeders/ai-feeder-predata.js";
 
 export { portfolioQA };
 export type { PortfolioQAItem };

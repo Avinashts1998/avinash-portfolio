@@ -1,4 +1,4 @@
-import { isAdminApiRequest } from "../_adminAuth";
+import { isAdminApiRequest } from "../_adminAuth.js";
 import type { IncomingMessage, ServerResponse } from "http";
 
 type ApiReq = IncomingMessage & { method?: string; query?: Record<string, any>; body?: any };

@@ -1,4 +1,4 @@
-import { isAdminApiRequest } from "../_adminAuth";
+import { isAdminApiRequest } from "../_adminAuth.js";
 import crypto from "crypto";
 import type { IncomingMessage, ServerResponse } from "http";
 

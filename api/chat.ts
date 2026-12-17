@@ -1,4 +1,4 @@
-import { generateChatReply } from "../src/utils/aiChatCore";
+import { generateChatReply } from "../src/utils/aiChatCore.js";
 
 // Vercel serverless version of the server's /api/chat route (same persona and fallbacks).
 export default async function handler(req: any, res: any) {

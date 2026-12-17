@@ -7,7 +7,7 @@ import {
   generateGroundedResumeAnswer,
   getFeederAnswerDetails,
   FEEDER_KNOWLEDGE_CONTEXT,
-} from "./aiKnowledge";
+} from "./aiKnowledge.js";
 
 export const CHAT_SYSTEM_INSTRUCTION = `You are the AI assistant on the portfolio website of Avinash Shajan, a Product Designer based in Dubai. Visitors (often recruiters, hiring managers and designers) chat with you to learn about him. You talk about Avinash in the third person ("Avinash", "he").
 
