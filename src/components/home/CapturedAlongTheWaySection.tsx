@@ -92,7 +92,7 @@ function MomentCarousel({
   imgClassName,
   intervalMs = 4500,
   startDelayMs = 0,
-  dotsClassName = "top-4 right-4 sm:top-5 sm:right-5",
+  dotsClassName = "bottom-6 left-6 sm:bottom-8 sm:left-8",
 }: {
   images: string[];
   alt: string;
@@ -236,9 +236,9 @@ function MomentCarousel({
         ))}
       </div>
 
-      {/* Dot positioner: shows which photo is on screen; click to jump */}
+      {/* Dot positioner, below the card's caption: shows which photo is on screen; click to jump */}
       <div
-        className={`absolute z-20 flex items-center gap-1.5 px-2 py-1.5 rounded-full bg-black/35 backdrop-blur-md ${dotsClassName}`}
+        className={`absolute z-20 flex items-center gap-1.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)] ${dotsClassName}`}
         role="tablist"
         aria-label={`${alt} photos`}
       >
@@ -317,6 +317,8 @@ export default function CapturedAlongTheWaySection() {
   };
 
   const renderCard = (item: CapturedMomentItem, spanClass = "") => {
+    // Cards with several photos show carousel dots under the caption; leave room for them.
+    const dotsGap = getMomentImages(item).length > 1 ? " pb-5" : "";
     const commonCard =
       "group relative w-full text-left border-0 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5";
 
@@ -338,7 +340,7 @@ export default function CapturedAlongTheWaySection() {
           />
 
           {/* Bottom editorial caption */}
-          <div className="relative z-10 space-y-2 max-w-[520px]">
+          <div className={`relative z-10 space-y-2 max-w-[520px]${dotsGap}`}>
             {(item.location || item.date) && (
               <div className="flex items-center gap-2 text-[12px] font-sans font-medium text-white/75 drop-shadow-xs">
                 {item.location && <span>{item.location}</span>}
@@ -382,7 +384,7 @@ export default function CapturedAlongTheWaySection() {
           />
 
           {/* Bottom editorial caption */}
-          <div className="relative z-10 space-y-2">
+          <div className={`relative z-10 space-y-2${dotsGap}`}>
             {(item.location || item.date) && (
               <div className="flex items-center gap-2 text-[12px] font-sans font-medium text-white/75 drop-shadow-xs">
                 {item.location && <span>{item.location}</span>}
@@ -414,13 +416,14 @@ export default function CapturedAlongTheWaySection() {
             alt={item.title}
             startDelayMs={staggerFor(item.id)}
             imgClassName="absolute inset-0 w-full h-full object-cover object-center brightness-110 contrast-[1.03] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
+            dotsClassName="bottom-6 left-6 sm:bottom-10 sm:left-10"
           />
           <div
             aria-hidden="true"
             className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.78)_0%,rgba(0,0,0,0.42)_22%,rgba(0,0,0,0.12)_42%,rgba(0,0,0,0)_60%)] transition-opacity duration-300 group-hover:opacity-90"
           />
 
-          <div className="relative z-10 space-y-1.5 max-w-[640px]">
+          <div className={`relative z-10 space-y-1.5 max-w-[640px]${dotsGap}`}>
             <h3 className="text-[1.3rem] sm:text-[1.6rem] font-sans font-semibold tracking-tight text-white leading-snug text-balance drop-shadow-sm">
               {item.title}
             </h3>
@@ -450,7 +453,7 @@ export default function CapturedAlongTheWaySection() {
             alt={item.title}
             startDelayMs={staggerFor(item.id)}
             imgClassName="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
-            dotsClassName="top-3 right-3"
+            dotsClassName="bottom-2.5 sm:bottom-3 left-1/2 -translate-x-1/2"
           />
           <div
             aria-hidden="true"
@@ -481,13 +484,14 @@ export default function CapturedAlongTheWaySection() {
           alt={item.title}
           startDelayMs={staggerFor(item.id)}
           imgClassName="absolute inset-0 w-full h-full object-cover object-center brightness-110 contrast-[1.03] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
+          dotsClassName="bottom-6 sm:bottom-10 left-[max(1.5rem,calc(50%_-_270px))] sm:left-[max(2.5rem,calc(50%_-_270px))]"
         />
         <div
           aria-hidden="true"
           className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.78)_0%,rgba(0,0,0,0.42)_22%,rgba(0,0,0,0.12)_42%,rgba(0,0,0,0)_60%)] transition-opacity duration-300 group-hover:opacity-90"
         />
 
-        <div className="relative z-10 space-y-1.5 max-w-[540px]">
+        <div className={`relative z-10 space-y-1.5 max-w-[540px]${dotsGap}`}>
           <h3 className="text-[1.25rem] sm:text-[1.5rem] font-sans font-semibold tracking-tight text-white leading-snug text-balance drop-shadow-sm">
             {item.title}
           </h3>
