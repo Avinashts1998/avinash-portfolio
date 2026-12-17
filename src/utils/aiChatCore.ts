@@ -65,14 +65,15 @@ export function getGeminiApiKey(): string {
   ).trim();
 }
 
-function getClient(apiKey: string): GoogleGenAI {
+export function getClient(apiKey: string): GoogleGenAI {
   if (!client) {
     client = new GoogleGenAI({ apiKey });
   }
   return client;
 }
 
-function buildContents(message: string, history: ChatTurn[]) {
+/** Gemini "contents" from the chat history; tagPredefined marks the home Ask AI's approved questions. */
+export function buildContents(message: string, history: ChatTurn[], tagPredefined = true) {
   const contents: { role: "user" | "model"; parts: { text: string }[] }[] = [];
 
   for (const turn of history.slice(-10)) {
@@ -91,7 +92,7 @@ function buildContents(message: string, history: ChatTurn[]) {
   while (contents.length && contents[0].role !== "user") contents.shift();
 
   // Predefined questions: point the AI at the matching approved answer (already in its instructions).
-  const predefined = getFeederAnswerDetails(message);
+  const predefined = tagPredefined ? getFeederAnswerDetails(message) : null;
   const userText = predefined ? `[PREDEFINED QUESTION ${predefined.id}] ${message}` : message;
 
   const last = contents[contents.length - 1];
@@ -103,7 +104,12 @@ function buildContents(message: string, history: ChatTurn[]) {
   return contents;
 }
 
-async function callGemini(ai: GoogleGenAI, contents: ReturnType<typeof buildContents>): Promise<string> {
+export async function callGemini(
+  ai: GoogleGenAI,
+  contents: ReturnType<typeof buildContents>,
+  systemInstruction: string = CHAT_SYSTEM_INSTRUCTION,
+  temperature = 0.7
+): Promise<string> {
   const preferred = (process.env.GEMINI_MODEL || "").trim();
   const models = preferred ? [preferred, ...DEFAULT_MODELS.filter((m) => m !== preferred)] : DEFAULT_MODELS;
   let lastError: unknown = null;
@@ -116,8 +122,8 @@ async function callGemini(ai: GoogleGenAI, contents: ReturnType<typeof buildCont
           model,
           contents,
           config: {
-            systemInstruction: CHAT_SYSTEM_INSTRUCTION,
-            temperature: 0.7,
+            systemInstruction,
+            temperature,
             maxOutputTokens: 700,
           },
         }),

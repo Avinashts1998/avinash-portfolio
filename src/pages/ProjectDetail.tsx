@@ -9,6 +9,7 @@ import {
   Share, Check, ArrowDown, ArrowUp, Info, Home, Loader2
 } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import NoraAssistant from "../components/projects/NoraAssistant";
 import { getLenis } from "../hooks/useLenis";
 import { useLoader } from "../context/LoaderContext";
 import { useResumeModal } from "../context/ResumeModalContext";
@@ -25,7 +26,6 @@ import ScrollReveal from "../components/layout/ScrollReveal";
 import ShortDetailsModal from "../components/projects/ShortDetailsModal";
 import ShareModal from "../components/projects/ShareModal";
 import RightSideScrollbar from "../components/projects/RightSideScrollbar";
-import GoToTopChip from "../components/projects/GoToTopChip";
 import ComingSoonFrame from "../components/common/ComingSoonFrame";
 import CustomDropdown from "../components/ui/CustomDropdown";
 import { getPreviousEntry, canGoBackInApp, goBackSmart } from "../utils/navigationHistory";
@@ -2315,16 +2315,14 @@ export default function ProjectDetail() {
         document.body
       )}
 
-      {/* Floating Action Chip (Scroll down to read project / Go to top) */}
+      {/* Nora: AI guide for this project (project pages only), in the place of the old scroll / go-to-top chip */}
       {typeof document !== "undefined" && createPortal(
-        <AnimatePresence>
-          {!showShortDetails && !showShareModal && !isForwardHolding && !isEnteringForward && !isReversingOut && (
-            <GoToTopChip
-              isMobileNavVisible={isMobileNavVisible}
-              isDesktopNavVisible={!isNavHidden}
-            />
-          )}
-        </AnimatePresence>,
+        <NoraAssistant
+          project={dynamicProject}
+          visible={!showShortDetails && !showShareModal && !isForwardHolding && !isEnteringForward && !isReversingOut}
+          isMobileNavVisible={isMobileNavVisible}
+          isDesktopNavVisible={!isNavHidden}
+        />,
         document.body
       )}
 

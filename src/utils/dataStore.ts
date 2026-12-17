@@ -1,3 +1,4 @@
+import type { NoraNotes } from "./noraNotes";
 import { defaultProjectDesigningFolders } from "../services/projectDesigningService";
 import { isFirebaseConfigured, db } from "./firebase";
 import { isAdminAuthenticated } from "./auth";
@@ -355,6 +356,8 @@ export interface Project {
   theme?: "light" | "dark";
   tileColor?: string;
   readingBgColor?: string;
+  /** Facts the Ask Nora assistant on the project page may use (see utils/noraNotes.ts). */
+  noraNotes?: NoraNotes;
 }
 
 /**

@@ -9,6 +9,7 @@ import PDFDocument from "pdfkit";
 import nodemailer from "nodemailer";
 import { requireAdmin, isAdminRequest, rateLimit, escapeHtml, isValidEmail, capText, safeHttpsUrl, writeJsonAtomic, readJsonArray } from "./serverSecurity";
 import { generateChatReply } from "./src/utils/aiChatCore";
+import { generateNoraReply, readNoraProject } from "./src/utils/noraCore";
 
 dotenv.config({ path: ".env.local" });
 dotenv.config();
@@ -1905,6 +1906,25 @@ app.post("/api/chat", aiLimiter, async (req, res) => {
   }
 
   const { reply, source } = await generateChatReply(message, history);
+  res.json({ success: true, reply, source });
+});
+
+// Nora: the AI guide on project pages. Answers about one project, only from its text and Nora notes.
+app.post("/api/nora", aiLimiter, async (req, res) => {
+  const message = capText(req.body?.message, 1000);
+  const project = readNoraProject(req.body?.project);
+  if (!message || !project) {
+    res.status(400).json({ error: "INVALID_REQUEST", message: "A message and a project are required." });
+    return;
+  }
+  const history = Array.isArray(req.body?.history)
+    ? req.body.history.slice(-8).map((h: any) => ({
+        sender: capText(h?.sender, 20),
+        text: capText(h?.text, 1500),
+      }))
+    : [];
+
+  const { reply, source } = await generateNoraReply(message, history, project);
   res.json({ success: true, reply, source });
 });
 
