@@ -11,11 +11,22 @@ const ADMIN_EMAIL = cleanEnv(
   process.env.ADMIN_EMAIL || process.env.VITE_ADMIN_EMAIL || "avinashts1122@gmail.com"
 ).toLowerCase();
 
+// Firebase *web* API key (public: it ships to every browser). Same fallback the browser
+// (src/utils/firebase.ts) and the local server (serverSecurity.ts) use from firebase-applet-config.json,
+// so admin checks work on Vercel even when VITE_FIREBASE_API_KEY is not set there.
+// Keep in sync with firebase-applet-config.json.
+const FALLBACK_FIREBASE_WEB_API_KEY = "AIzaSyC-rAP7RsBQnu5TuJY05bAgZiHn9b3s-2s";
+
 export async function isAdminApiRequest(req: IncomingMessage): Promise<boolean> {
-  const apiKey = cleanEnv(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY);
+  const apiKey = cleanEnv(
+    process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || FALLBACK_FIREBASE_WEB_API_KEY
+  );
   const header = String(req.headers?.authorization || "");
   const match = /^Bearer\s+(.+)$/i.exec(header);
-  if (!match || !apiKey) return false;
+  if (!match) {
+    console.warn("[admin-auth] Rejected: request has no Bearer token (browser not signed in to Firebase).");
+    return false;
+  }
 
   try {
     const res = await fetch(
@@ -27,10 +38,15 @@ export async function isAdminApiRequest(req: IncomingMessage): Promise<boolean> 
         signal: AbortSignal.timeout(5000),
       }
     );
-    if (!res.ok) return false;
+    if (!res.ok) {
+      console.warn(`[admin-auth] Rejected: Firebase token lookup failed (HTTP ${res.status}).`);
+      return false;
+    }
     const data: any = await res.json();
     const user = data?.users?.[0];
-    return !!user && !user.disabled && String(user.email || "").toLowerCase() === ADMIN_EMAIL;
+    const ok = !!user && !user.disabled && String(user.email || "").toLowerCase() === ADMIN_EMAIL;
+    if (!ok) console.warn("[admin-auth] Rejected: signed-in account is not the admin email.");
+    return ok;
   } catch {
     return false;
   }
