@@ -1250,9 +1250,6 @@ export default function Home() {
                       skeletonClassName="rounded-[28px]"
                       className="w-full h-full object-contain border-none outline-none"
                       referrerPolicy="no-referrer"
-                      style={{
-                        filter: "drop-shadow(0 20px 30px rgba(0,0,0,0.12))",
-                      }}
                     />
                   </div>
                 </div>
@@ -1277,9 +1274,6 @@ export default function Home() {
                       skeletonClassName="rounded-[28px]"
                       className="w-full h-full object-contain border-none outline-none"
                       referrerPolicy="no-referrer"
-                      style={{
-                        filter: "drop-shadow(0 30px 40px rgba(0,0,0,0.2))",
-                      }}
                     />
                   </div>
                 </div>
