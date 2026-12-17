@@ -1,4 +1,4 @@
-import type { NoraNotes } from "./noraNotes";
+import type { OrionNotes } from "./orionNotes";
 import { defaultProjectDesigningFolders } from "../services/projectDesigningService";
 import { isFirebaseConfigured, db } from "./firebase";
 import { isAdminAuthenticated } from "./auth";
@@ -356,8 +356,10 @@ export interface Project {
   theme?: "light" | "dark";
   tileColor?: string;
   readingBgColor?: string;
-  /** Facts the Ask Nora assistant on the project page may use (see utils/noraNotes.ts). */
-  noraNotes?: NoraNotes;
+  /** Facts the Ask Orion assistant on the project page may use (see utils/orionNotes.ts). */
+  orionNotes?: OrionNotes;
+  /** Older name of orionNotes (the assistant used to be called Nora); read only as a fallback. */
+  noraNotes?: OrionNotes;
 }
 
 /**

@@ -1,7 +1,7 @@
-// Nora notes: the per-project facts that Nora (the AI guide on project pages) may use.
+// Orion notes: the per-project facts that Orion (the AI guide on project pages) may use.
 // Shared by the admin editor, the project page and the server, so keep it free of browser APIs.
 
-export interface NoraNotes {
+export interface OrionNotes {
   summary?: string;
   problem?: string;
   audience?: string;
@@ -10,10 +10,10 @@ export interface NoraNotes {
   outcome?: string;
 }
 
-export type NoraNoteKey = keyof NoraNotes;
+export type OrionNoteKey = keyof OrionNotes;
 
-export const NORA_NOTE_FIELDS: {
-  key: NoraNoteKey;
+export const ORION_NOTE_FIELDS: {
+  key: OrionNoteKey;
   label: string;
   promptLabel: string;
   placeholder: string;
@@ -71,22 +71,22 @@ export const NORA_NOTE_FIELDS: {
     label: "Outcome",
     promptLabel: "Outcome and impact",
     placeholder: "What shipped, results or metrics, feedback, what you would do next.",
-    hint: "Only real results. Nora will not invent numbers.",
+    hint: "Only real results. Orion will not invent numbers.",
     rows: 3,
     max: 1200,
   },
 ];
 
-export function countNoraNotes(notes: NoraNotes | undefined | null): number {
+export function countOrionNotes(notes: OrionNotes | undefined | null): number {
   if (!notes) return 0;
-  return NORA_NOTE_FIELDS.filter((f) => (notes[f.key] || "").trim().length > 0).length;
+  return ORION_NOTE_FIELDS.filter((f) => (notes[f.key] || "").trim().length > 0).length;
 }
 
 /** Keeps only known fields, trimmed and capped. Safe for untrusted input. */
-export function cleanNoraNotes(input: unknown): NoraNotes {
-  const out: NoraNotes = {};
+export function cleanOrionNotes(input: unknown): OrionNotes {
+  const out: OrionNotes = {};
   if (!input || typeof input !== "object") return out;
-  for (const f of NORA_NOTE_FIELDS) {
+  for (const f of ORION_NOTE_FIELDS) {
     const v = (input as Record<string, unknown>)[f.key];
     if (typeof v === "string" && v.trim()) out[f.key] = v.trim().slice(0, f.max);
   }

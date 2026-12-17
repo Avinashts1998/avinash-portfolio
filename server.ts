@@ -9,7 +9,7 @@ import PDFDocument from "pdfkit";
 import nodemailer from "nodemailer";
 import { requireAdmin, isAdminRequest, rateLimit, escapeHtml, isValidEmail, capText, safeHttpsUrl, writeJsonAtomic, readJsonArray } from "./serverSecurity";
 import { generateChatReply } from "./src/utils/aiChatCore";
-import { generateNoraReply, readNoraProject } from "./src/utils/noraCore";
+import { generateOrionReply, readOrionProject } from "./src/utils/orionCore";
 
 dotenv.config({ path: ".env.local" });
 dotenv.config();
@@ -1909,10 +1909,10 @@ app.post("/api/chat", aiLimiter, async (req, res) => {
   res.json({ success: true, reply, source });
 });
 
-// Nora: the AI guide on project pages. Answers about one project, only from its text and Nora notes.
-app.post("/api/nora", aiLimiter, async (req, res) => {
+// Orion: the AI guide on project pages. Answers about one project, only from its text and Orion notes.
+app.post("/api/orion", aiLimiter, async (req, res) => {
   const message = capText(req.body?.message, 1000);
-  const project = readNoraProject(req.body?.project);
+  const project = readOrionProject(req.body?.project);
   if (!message || !project) {
     res.status(400).json({ error: "INVALID_REQUEST", message: "A message and a project are required." });
     return;
@@ -1924,7 +1924,7 @@ app.post("/api/nora", aiLimiter, async (req, res) => {
       }))
     : [];
 
-  const { reply, source } = await generateNoraReply(message, history, project);
+  const { reply, source } = await generateOrionReply(message, history, project);
   res.json({ success: true, reply, source });
 });
 

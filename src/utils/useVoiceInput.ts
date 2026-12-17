@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MotionValue } from "motion/react";
 
 /**
- * Voice input for Nora, using the browser's built-in speech recognition (Chrome, Edge, Safari).
+ * Voice input for Orion, using the browser's built-in speech recognition (Chrome, Edge, Safari).
  * Shows what is heard as it is heard (interim), and hands the final text to onFinal when the
  * visitor stops talking. While listening it also measures the microphone level (0..1) into
  * `level`, so the orb can react to the voice. Firefox has no speech recognition: supported = false.
@@ -42,8 +42,33 @@ export function useVoiceInput({ onFinal, level }: { onFinal: (text: string) => v
   const onFinalRef = useRef(onFinal);
   onFinalRef.current = onFinal;
   const meterRef = useRef<{ stream: MediaStream; ctx: AudioContext; raf: number } | null>(null);
+  // Phones have no level meter: speech events pulse the level instead, and it eases back down.
+  const pulseRef = useRef<{ raf: number; talking: boolean } | null>(null);
+
+  const stopPulse = useCallback(() => {
+    if (pulseRef.current) cancelAnimationFrame(pulseRef.current.raf);
+    pulseRef.current = null;
+  }, []);
+
+  const startPulse = useCallback(() => {
+    if (canMeter() || pulseRef.current) return;
+    const p = { raf: 0, talking: false };
+    pulseRef.current = p;
+    const tick = () => {
+      // While speech is heard, keep a lively, uneven level like a voice; otherwise ease down.
+      const next = p.talking && Math.random() < 0.18 ? 0.45 + Math.random() * 0.45 : level.get() * 0.93;
+      level.set(Math.max(next, level.get() * 0.93));
+      p.raf = requestAnimationFrame(tick);
+    };
+    p.raf = requestAnimationFrame(tick);
+  }, [level]);
+
+  const speechHeard = (on: boolean) => {
+    if (pulseRef.current) pulseRef.current.talking = on;
+  };
 
   const stopMeter = useCallback(() => {
+    stopPulse();
     const m = meterRef.current;
     meterRef.current = null;
     if (m) {
@@ -52,7 +77,7 @@ export function useVoiceInput({ onFinal, level }: { onFinal: (text: string) => v
       void m.ctx.close().catch(() => {});
     }
     level.set(0);
-  }, [level]);
+  }, [level, stopPulse]);
 
   const startMeter = useCallback(async () => {
     if (!canMeter()) return;
@@ -75,7 +100,9 @@ export function useVoiceInput({ onFinal, level }: { onFinal: (text: string) => v
           sum += v * v;
         }
         const rms = Math.sqrt(sum / data.length);
-        level.set(Math.min(1, rms * 5));
+        // Ignore room hiss, then lift quieter speech so normal talking clearly moves the wave
+        const gated = Math.max(0, rms - 0.012) * 9;
+        level.set(Math.min(1, Math.sqrt(gated)));
         if (meterRef.current) meterRef.current.raf = requestAnimationFrame(tick);
       };
       meterRef.current = { stream, ctx, raf: requestAnimationFrame(tick) };
@@ -107,7 +134,14 @@ export function useVoiceInput({ onFinal, level }: { onFinal: (text: string) => v
       }
       latest = `${finalText} ${pending}`.replace(/\s+/g, " ").trim();
       setInterim(latest);
+      // New words: a little bump (phones)
+      if (pulseRef.current) {
+        level.set(Math.max(level.get(), 0.6 + Math.random() * 0.3));
+        pulseRef.current.talking = true;
+      }
     };
+    rec.onspeechstart = () => speechHeard(true);
+    rec.onspeechend = () => speechHeard(false);
     rec.onerror = (e: any) => {
       if (e.error === "aborted") return;
       setError(ERROR_TEXT[e.error] || "Voice stopped working. Tap the orb to try again, or type below.");
@@ -127,11 +161,13 @@ export function useVoiceInput({ onFinal, level }: { onFinal: (text: string) => v
       rec.start();
       setListening(true);
       void startMeter();
+      startPulse();
     } catch {
       recRef.current = null;
       setError("Voice couldn't start. Tap the orb to try again, or type below.");
     }
-  }, [startMeter, stopMeter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startMeter, stopMeter, startPulse]);
 
   /** Stop listening and send what was heard. */
   const stop = useCallback(() => {

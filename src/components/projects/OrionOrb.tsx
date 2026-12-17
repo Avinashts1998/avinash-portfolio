@@ -1,0 +1,200 @@
+import React, { useEffect, useRef } from "react";
+import { useReducedMotion, type MotionValue } from "motion/react";
+
+export type OrionOrbMode = "dormant" | "idle" | "listening" | "thinking" | "speaking";
+
+/**
+ * Orion's voice wave: a ribbon of thin, braided strands and dots drawn on a canvas. It is the main
+ * way to talk to Orion: tap it to speak. It reacts to what is happening:
+ * - dormant: before the visitor taps Start; barely moving, almost flat
+ * - idle: light colour, slow and low
+ * - listening: turns the site's primary blue, moves faster and swells with the visitor's voice (level)
+ * - thinking: a quicker, tighter ripple
+ * - speaking: soft blue, bumping with each spoken word (level)
+ * Colour and motion ease between states, so changes never jump.
+ */
+
+type RGB = [number, number, number];
+type Palette = { edge: RGB; core: RGB };
+
+// [edge colour, centre colour] for each state, per theme.
+const DARK: Record<"light" | "blue", Palette> = {
+  light: { edge: [150, 166, 215], core: [236, 241, 255] },
+  blue: { edge: [36, 68, 240], core: [104, 136, 255] },
+};
+const LIGHT: Record<"light" | "blue", Palette> = {
+  light: { edge: [170, 180, 210], core: [120, 134, 180] },
+  blue: { edge: [36, 68, 240], core: [36, 68, 240] },
+};
+
+// How blue each state is (0 = light, 1 = primary blue), how tall and how fast.
+const TARGET: Record<OrionOrbMode, { blue: number; amp: number; speed: number }> = {
+  dormant: { blue: 0, amp: 0.12, speed: 0.18 },
+  idle: { blue: 0, amp: 0.42, speed: 0.55 },
+  listening: { blue: 1, amp: 0.3, speed: 1 },
+  thinking: { blue: 0.7, amp: 0.3, speed: 2.4 },
+  speaking: { blue: 0.75, amp: 0.45, speed: 1 },
+};
+
+const STRANDS = 16;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const mix = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const rgba = (c: RGB, a: number) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+
+export default function OrionOrb({
+  size,
+  mode,
+  level,
+  label,
+  disabled,
+  onClick,
+}: {
+  /** Height of the wave in px; it fills the available width. */
+  size: number;
+  mode: OrionOrbMode;
+  level: MotionValue<number>;
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const glowRef = useRef<HTMLSpanElement>(null);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+
+    let w = 0;
+    let h = 0;
+    let dpr = 1;
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = rect.width;
+      h = rect.height;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
+
+    // Eased state, so colour and motion glide between modes
+    const s = { blue: TARGET[modeRef.current].blue, amp: TARGET[modeRef.current].amp, speed: TARGET[modeRef.current].speed, voice: 0, t: 0 };
+    let last = performance.now();
+    let raf = 0;
+
+    const draw = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const target = TARGET[modeRef.current];
+      const ease = 1 - Math.pow(0.02, dt); // ~ quick but smooth settle
+      s.blue = lerp(s.blue, target.blue, ease * 0.9);
+      s.amp = lerp(s.amp, target.amp, ease);
+      s.speed = lerp(s.speed, target.speed, ease);
+      const heard = Math.min(1, level.get());
+      s.voice = lerp(s.voice, heard, heard > s.voice ? 1 - Math.pow(1e-6, dt) : 1 - Math.pow(0.03, dt));
+      // Louder voice: taller, faster wave
+      if (!reduceMotion) s.t += dt * (s.speed + s.voice * 1.6);
+
+      const dark = document.documentElement.classList.contains("dark");
+      const pal = dark ? DARK : LIGHT;
+      const edge = mix(pal.light.edge, pal.blue.edge, s.blue);
+      const core = mix(pal.light.core, pal.blue.core, s.blue);
+
+      if (glowRef.current) glowRef.current.style.opacity = String(0.12 + s.blue * 0.55 + s.voice * 0.3);
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      if (w === 0 || h === 0) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
+      ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
+
+      const mid = h / 2;
+      const amp = (h / 2) * Math.min(0.96, s.amp + s.voice * 0.7);
+      const t = s.t;
+      const step = Math.max(3, Math.round(w / 140));
+
+      const grad = ctx.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0, rgba(edge, 0));
+      grad.addColorStop(0.18, rgba(edge, 0.9));
+      grad.addColorStop(0.5, rgba(core, 1));
+      grad.addColorStop(0.82, rgba(edge, 0.9));
+      grad.addColorStop(1, rgba(edge, 0));
+
+      for (let i = 0; i < STRANDS; i++) {
+        const u = i / (STRANDS - 1) - 0.5; // -0.5 .. 0.5 across the ribbon
+        const phase = u * 2.6;
+        const yAt = (x: number) => {
+          const nx = x / w;
+          // Bell-shaped envelope: calm at the edges, full in the middle
+          const env = 0.18 + 0.82 * Math.exp(-Math.pow((nx - 0.5) / 0.24, 2));
+          const wave =
+            Math.sin(nx * 9.5 + t * 2.1 + phase) * 0.55 +
+            Math.sin(nx * 4.2 - t * 1.4 + phase * 0.6) * 0.3 +
+            Math.sin(nx * 17 + t * 3.3 - phase * 1.3) * 0.15;
+          return mid + amp * env * wave + u * amp * 0.35 * env;
+        };
+
+        // Centre strands are brighter; everything brightens with the voice
+        const strength = (1 - Math.abs(u) * 1.4) * (1 + s.voice * 0.6);
+        if (i % 2 === 0) {
+          ctx.beginPath();
+          for (let x = 0; x <= w; x += step) {
+            const y = yAt(x);
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = grad;
+          ctx.globalAlpha = Math.max(0.08, 0.5 * strength);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = grad;
+          ctx.globalAlpha = Math.max(0.12, 0.75 * strength);
+          for (let x = 0; x <= w; x += step + 1) {
+            ctx.fillRect(x, yAt(x) - 0.75, 1.5, 1.5);
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [level, reduceMotion]);
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className="relative w-full max-w-[520px] shrink-0 rounded-2xl cursor-pointer disabled:cursor-default no-focus-outline focus-visible:ring-2 focus-visible:ring-[#7aa0ff]"
+      style={{ height: size }}
+    >
+      {/* Soft blue glow behind the wave; stronger while listening and with the voice */}
+      <span
+        ref={glowRef}
+        aria-hidden="true"
+        className="absolute inset-x-[12%] inset-y-[-10%] rounded-full pointer-events-none"
+        style={{
+          opacity: 0.12,
+          background: "radial-gradient(ellipse at center, rgba(36,68,240,0.55) 0%, rgba(36,68,240,0.18) 45%, transparent 72%)",
+          filter: "blur(18px)",
+        }}
+      />
+      <canvas ref={canvasRef} aria-hidden="true" className="relative block w-full h-full" />
+    </button>
+  );
+}

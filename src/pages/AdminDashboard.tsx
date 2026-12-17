@@ -33,8 +33,8 @@ import { isFirebaseConfigured, auth } from "../utils/firebase";
 import { isAdminAuthenticated, clearAdminSession, watchAdminAuth, adminFetch } from "../utils/auth";
 import CreateProjectModal from "../components/admin/CreateProjectModal";
 import KeyContributionsInput from "../components/admin/KeyContributionsInput";
-import NoraNotesInput from "../components/admin/NoraNotesInput";
-import { NORA_NOTE_FIELDS } from "../utils/noraNotes";
+import OrionNotesInput from "../components/admin/OrionNotesInput";
+import { ORION_NOTE_FIELDS } from "../utils/orionNotes";
 import { isMediaVideo } from "../utils/mediaUtils";
 import MediaThumbnailManager, { ThumbnailMediaItem } from "../components/admin/MediaThumbnailManager";
 import ProjectTileColorPicker from "../components/admin/ProjectTileColorPicker";
@@ -2043,9 +2043,9 @@ export default function AdminDashboard() {
       isUnpublished: isUnpub,
       isPublished: !isUnpub,
       isComingSoon: Boolean(currentProject.isComingSoon),
-      // Every Nora field is saved (blank ones as ""), so clearing a note really clears it in Firestore.
-      noraNotes: Object.fromEntries(
-        NORA_NOTE_FIELDS.map((f) => [f.key, (currentProject.noraNotes?.[f.key] || "").trim().slice(0, f.max)])
+      // Every Orion field is saved (blank ones as ""), so clearing a note really clears it in Firestore.
+      orionNotes: Object.fromEntries(
+        ORION_NOTE_FIELDS.map((f) => [f.key, ((currentProject.orionNotes ?? currentProject.noraNotes)?.[f.key] || "").trim().slice(0, f.max)])
       ),
     };
 
@@ -5342,11 +5342,11 @@ export default function AdminDashboard() {
                       />
                     </div>
 
-                    {/* Nora notes: what the Ask Nora assistant on this project page may say */}
+                    {/* Orion notes: what the Ask Orion assistant on this project page may say */}
                     <div className="pt-2">
-                      <NoraNotesInput
-                        value={currentProject.noraNotes}
-                        onChange={(noraNotes) => setCurrentProject({ ...currentProject, noraNotes })}
+                      <OrionNotesInput
+                        value={currentProject.orionNotes ?? currentProject.noraNotes}
+                        onChange={(orionNotes) => setCurrentProject({ ...currentProject, orionNotes })}
                       />
                     </div>
 

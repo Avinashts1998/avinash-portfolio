@@ -1,21 +1,21 @@
 import React, { useState } from "react";
 import { ChevronDown, Sparkles } from "lucide-react";
-import { NORA_NOTE_FIELDS, NoraNotes, countNoraNotes } from "../../utils/noraNotes";
+import { ORION_NOTE_FIELDS, OrionNotes, countOrionNotes } from "../../utils/orionNotes";
 
 /**
- * Admin editor for a project's Nora notes: what the Ask Nora assistant on the project page
- * is allowed to say about this project. Nora answers only from these notes plus the
+ * Admin editor for a project's Orion notes: what the Ask Orion assistant on the project page
+ * is allowed to say about this project. Orion answers only from these notes plus the
  * project's description and key contributions.
  */
-export default function NoraNotesInput({
+export default function OrionNotesInput({
   value,
   onChange,
 }: {
-  value: NoraNotes | undefined;
-  onChange: (next: NoraNotes) => void;
+  value: OrionNotes | undefined;
+  onChange: (next: OrionNotes) => void;
 }) {
   const notes = value || {};
-  const filled = countNoraNotes(notes);
+  const filled = countOrionNotes(notes);
   const [open, setOpen] = useState(filled > 0);
 
   return (
@@ -30,9 +30,9 @@ export default function NoraNotesInput({
           <Sparkles size={15} />
         </span>
         <span className="flex-1 min-w-0">
-          <span className="block text-sm font-sans font-semibold text-[var(--ink)]">Nora notes</span>
+          <span className="block text-sm font-sans font-semibold text-[var(--ink)]">Orion notes</span>
           <span className="block text-xs font-sans text-[var(--ink-soft)]">
-            What Nora, the AI guide on this project page, can tell visitors. Nora only uses what you write here.
+            What Orion, the AI guide on this project page, can tell visitors. Orion only uses what you write here.
           </span>
         </span>
         <span
@@ -40,7 +40,7 @@ export default function NoraNotesInput({
             filled > 0 ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-neutral-500/10 text-[var(--ink-soft)]"
           }`}
         >
-          {filled}/{NORA_NOTE_FIELDS.length} filled
+          {filled}/{ORION_NOTE_FIELDS.length} filled
         </span>
         <ChevronDown
           size={16}
@@ -50,7 +50,7 @@ export default function NoraNotesInput({
 
       {open && (
         <div className="px-4 pb-4 space-y-4 border-t border-[var(--line)]/60 pt-4">
-          {NORA_NOTE_FIELDS.map((field) => {
+          {ORION_NOTE_FIELDS.map((field) => {
             const text = notes[field.key] || "";
             return (
               <label key={field.key} className="block space-y-1.5">

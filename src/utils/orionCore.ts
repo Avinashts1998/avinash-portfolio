@@ -1,10 +1,10 @@
-// Server-side only: shared by server.ts (Express) and api/nora.ts (Vercel).
-// Nora is the AI guide on project pages. It answers about ONE project, only from that
-// project's published text and the Nora notes written in the admin.
+// Server-side only: shared by server.ts (Express) and api/orion.ts (Vercel).
+// Orion is the AI guide on project pages. It answers about ONE project, only from that
+// project's published text and the Orion notes written in the admin.
 import { buildContents, callGemini, getClient, getGeminiApiKey, type ChatTurn } from "./aiChatCore.js";
-import { NORA_NOTE_FIELDS, cleanNoraNotes, type NoraNotes, type NoraNoteKey } from "./noraNotes.js";
+import { ORION_NOTE_FIELDS, cleanOrionNotes, type OrionNotes, type OrionNoteKey } from "./orionNotes.js";
 
-export interface NoraProjectContext {
+export interface OrionProjectContext {
   title: string;
   description: string;
   category: string;
@@ -13,7 +13,7 @@ export interface NoraProjectContext {
   year: string;
   keyContributions: string[];
   tags: string[];
-  notes: NoraNotes;
+  notes: OrionNotes;
 }
 
 const capStr = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
@@ -21,7 +21,7 @@ const capList = (v: unknown, count: number, n: number) =>
   Array.isArray(v) ? v.map((x) => capStr(x, n)).filter(Boolean).slice(0, count) : [];
 
 /** Builds the project context from an untrusted request body, with every field capped. */
-export function readNoraProject(input: any): NoraProjectContext | null {
+export function readOrionProject(input: any): OrionProjectContext | null {
   const title = capStr(input?.title, 160);
   if (!title) return null;
   return {
@@ -33,11 +33,11 @@ export function readNoraProject(input: any): NoraProjectContext | null {
     year: capStr(input?.year, 40),
     keyContributions: capList(input?.keyContributions, 10, 200),
     tags: capList(input?.tags, 12, 60),
-    notes: cleanNoraNotes(input?.notes),
+    notes: cleanOrionNotes(input?.notes),
   };
 }
 
-function projectFacts(p: NoraProjectContext): string {
+function projectFacts(p: OrionProjectContext): string {
   const lines = [`Project: ${p.title}`];
   if (p.projectKind) lines.push(`Type: ${p.projectKind}`);
   if (p.category) lines.push(`Category: ${p.category}`);
@@ -46,16 +46,16 @@ function projectFacts(p: NoraProjectContext): string {
   if (p.description) lines.push(`Description: ${p.description}`);
   if (p.keyContributions.length) lines.push(`Avinash's key contributions: ${p.keyContributions.join("; ")}`);
   if (p.tags.length) lines.push(`Tags: ${p.tags.join(", ")}`);
-  for (const f of NORA_NOTE_FIELDS) {
+  for (const f of ORION_NOTE_FIELDS) {
     const v = p.notes[f.key];
     if (v) lines.push(`${f.promptLabel}:\n${v}`);
   }
   return lines.join("\n");
 }
 
-function systemInstruction(p: NoraProjectContext): string {
-  const missing = NORA_NOTE_FIELDS.filter((f) => !p.notes[f.key]).map((f) => f.promptLabel.toLowerCase());
-  return `You are Nora, the AI portfolio companion on Avinash Shajan's portfolio. Avinash is a Product Designer based in Dubai. You are on the page for ONE of his projects and you guide visitors through it: what it is, the problem, the users, his design decisions, the challenges and the outcome. You talk about Avinash in the third person ("Avinash", "he").
+function systemInstruction(p: OrionProjectContext): string {
+  const missing = ORION_NOTE_FIELDS.filter((f) => !p.notes[f.key]).map((f) => f.promptLabel.toLowerCase());
+  return `You are Orion, the AI portfolio companion on Avinash Shajan's portfolio. Avinash is a Product Designer based in Dubai. You are on the page for ONE of his projects and you guide visitors through it: what it is, the problem, the users, his design decisions, the challenges and the outcome. You talk about Avinash in the third person ("Avinash", "he").
 
 PROJECT FACTS (the ONLY source you may use about this project):
 ${projectFacts(p)}
@@ -74,7 +74,7 @@ RULES
 }
 
 // Offline answers, used when there is no API key or Gemini fails: pick the note that matches the question.
-const OFFLINE_TOPICS: { key: NoraNoteKey; words: RegExp; intro: string }[] = [
+const OFFLINE_TOPICS: { key: OrionNoteKey; words: RegExp; intro: string }[] = [
   { key: "summary", words: /summar|overview|tl;?dr|in short|30.?second/i, intro: "In short" },
   { key: "decisions", words: /decision|decide|chose|choice|why|approach|design/i, intro: "Here are the key design decisions Avinash made" },
   { key: "challenges", words: /challenge|hard|difficult|problem.?solv|constraint|trade.?off|obstacle/i, intro: "The main challenges on this project" },
@@ -84,7 +84,7 @@ const OFFLINE_TOPICS: { key: NoraNoteKey; words: RegExp; intro: string }[] = [
   { key: "summary", words: /about|what is|tell me|explain/i, intro: "In short" },
 ];
 
-export function noraOfflineReply(message: string, p: NoraProjectContext): string {
+export function orionOfflineReply(message: string, p: OrionProjectContext): string {
   for (const t of OFFLINE_TOPICS) {
     if (t.words.test(message) && p.notes[t.key]) {
       return `${t.intro}:\n\n${p.notes[t.key]}`;
@@ -97,19 +97,19 @@ export function noraOfflineReply(message: string, p: NoraProjectContext): string
   return `${summary ? `**${p.title}**: ${summary}` : `This is **${p.title}**.`}${contributions}\n\nI can't go deeper on that right now, but the case study visuals on this page show the work in detail.`;
 }
 
-/** Answers one Nora message about a project. Never throws: falls back to the notes. */
-export async function generateNoraReply(
+/** Answers one Orion message about a project. Never throws: falls back to the notes. */
+export async function generateOrionReply(
   message: string,
   history: ChatTurn[],
-  project: NoraProjectContext
+  project: OrionProjectContext
 ): Promise<{ reply: string; source: "ai" | "offline" }> {
   const apiKey = getGeminiApiKey();
-  if (!apiKey) return { reply: noraOfflineReply(message, project), source: "offline" };
+  if (!apiKey) return { reply: orionOfflineReply(message, project), source: "offline" };
   try {
     const reply = await callGemini(getClient(apiKey), buildContents(message, history, false), systemInstruction(project), 0.4);
     return { reply, source: "ai" };
   } catch (err: any) {
-    console.error("[Nora] Falling back to offline answer:", String(err?.message || err));
-    return { reply: noraOfflineReply(message, project), source: "offline" };
+    console.error("[Orion] Falling back to offline answer:", String(err?.message || err));
+    return { reply: orionOfflineReply(message, project), source: "offline" };
   }
 }
