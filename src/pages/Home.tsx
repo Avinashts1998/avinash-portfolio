@@ -1096,7 +1096,7 @@ export default function Home() {
       <section
         className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center pt-0 !mt-0 lg:!mt-0 lg:-mt-1"
       >
-        <div className="lg:col-span-7 space-y-6 pb-[45px] pt-0 sm:pt-0 md:pt-0 mt-[23px] lg:mt-0 translate-y-0 md:-translate-y-10 lg:-translate-y-18">
+        <div className="lg:col-span-7 space-y-6 pb-[45px] pt-0 sm:pt-0 md:pt-0 mt-[23px] lg:mt-0 translate-y-0 md:-translate-y-10 lg:-translate-y-10">
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
