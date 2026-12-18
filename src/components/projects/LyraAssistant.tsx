@@ -1,30 +1,42 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform, type MotionValue } from "motion/react";
-import { ArrowUp, AudioLines, BotMessageSquare, Square, X } from "lucide-react";
+import { ArrowUp, AudioLines, Square, X } from "lucide-react";
 import type { Project } from "../../utils/dataStore";
-import { cleanOrionNotes } from "../../utils/orionNotes";
+import { cleanLyraNotes } from "../../utils/lyraNotes";
+import { cleanLyraBrief, cleanLyraSections, isLyraEnabled } from "../../utils/lyraKnowledge";
 import { useVoiceInput } from "../../utils/useVoiceInput";
-import OrionOrb, { type OrionOrbMode } from "./OrionOrb";
+import LyraOrb, { type LyraOrbMode } from "./LyraOrb";
 import { getLenis } from "../../hooks/useLenis";
+import { useLoader } from "../../context/LoaderContext";
 
 /**
- * Orion: the AI portfolio companion, shown only on project pages. Voice first: a glowing orb in
- * the middle of the window; tap it and speak, and Orion answers out loud. Visitors can also type.
- * Answers come from /api/orion, which uses only the project's text and the Orion notes written in
+ * Lyra: the AI portfolio companion, shown only on project pages. Voice first: a glowing orb in
+ * the middle of the window; tap it and speak, and Lyra answers out loud. Visitors can also type.
+ * Answers come from /api/lyra, which uses only the project's text and the Lyra notes written in
  * the admin. Spoken answers use the browser's built-in voice. Escape or a click outside closes it.
  */
 
-interface OrionMessage {
+interface LyraMessage {
   id: number;
-  sender: "user" | "orion";
+  sender: "user" | "lyra";
   text: string;
 }
 
-// What Orion says when the visitor taps Start in Voice mode.
+// What Lyra says when the visitor taps Start in Voice mode.
 const GREETING =
-  "Hi! I'm Orion, Avinash's AI assistant. I'll help you explore and understand this project. What would you like to know about it?";
+  "Hi! I'm Lyra, Avinash's AI assistant. I'll help you explore and understand this project. What would you like to know about it?";
 
 // Starter questions shown in Text mode before the first message.
+// Example questions that rotate under the status line in Voice mode, once the conversation has started.
+const VOICE_HINTS = [
+  "Tell me about this project",
+  "What problem did it solve?",
+  "Who is it for?",
+  "What were the key design decisions?",
+  "What was the biggest challenge?",
+  "How did it turn out?",
+];
+
 const TEXT_SUGGESTIONS = [
   "Summarise this project",
   "What problem did it solve?",
@@ -47,35 +59,80 @@ function speechText(text: string) {
     .trim();
 }
 
+// Lyra is a woman's voice. Each device has different voices, so we try the most natural female
+// ones first, best to worst, and never pick a voice known to be male.
+const FEMALE_VOICES: RegExp[] = [
+  // Microsoft's neural voices (Edge on Windows and Mac): the most human-sounding in a browser.
+  /\b(ava|jenny|aria|emma|michelle|sonia|libby|natasha|clara|neerja)\b.*(natural|online)/i,
+  /(natural|online).*\b(ava|jenny|aria|emma|michelle|sonia|libby|natasha|clara|neerja)\b/i,
+  // Apple's enhanced / premium voices (Safari, iPhone, Mac).
+  /\b(ava|zoe|samantha|allison|susan|serena|kate|karen|moira|tessa|nicky)\b.*(premium|enhanced)/i,
+  // Google's voices in Chrome.
+  /google uk english female/i,
+  /google us english/i,
+  // Standard female voices.
+  /\b(samantha|ava|allison|zoe|karen|moira|tessa|serena|kate|victoria|fiona|veena|nicky)\b/i,
+  /\b(zira|hazel|susan|heera|catherine|linda)\b/i,
+  /female|woman/i,
+];
+const MALE_VOICES =
+  /\b(male|david|mark|guy|andrew|brian|christopher|eric|roger|steffan|ryan|daniel|alex|fred|rishi|aaron|arthur|gordon|george|james|tom|oliver|thomas|william|liam|connor|ravi|prabhat|lee|reed|rocko|grandpa|eddy|ralph|albert|bruce|junior)\b/i;
+
+let cachedVoice: SpeechSynthesisVoice | null = null;
+
 function pickVoice(): SpeechSynthesisVoice | null {
-  const voices = window.speechSynthesis.getVoices().filter((v) => v.lang?.toLowerCase().startsWith("en"));
-  return (
-    voices.find((v) => /natural|neural|google uk english female|samantha|aria|jenny/i.test(v.name)) ||
-    voices.find((v) => /google/i.test(v.name)) ||
-    voices.find((v) => v.default) ||
-    voices[0] ||
-    null
-  );
+  const all = window.speechSynthesis.getVoices();
+  if (cachedVoice && all.includes(cachedVoice)) return cachedVoice;
+  const english = all.filter((v) => v.lang?.toLowerCase().startsWith("en"));
+  // Prefer US / UK English, then any other English accent.
+  const byAccent = (v: SpeechSynthesisVoice) => (/^en[-_](us|gb)/i.test(v.lang) ? 0 : 1);
+  for (const pattern of FEMALE_VOICES) {
+    const match = english.filter((v) => pattern.test(v.name) && !/\bmale\b/i.test(v.name)).sort((a, b) => byAccent(a) - byAccent(b))[0];
+    if (match) return (cachedVoice = match);
+  }
+  const fallback = english.find((v) => !MALE_VOICES.test(v.name)) || english[0] || null;
+  if (fallback && english.length) cachedVoice = fallback;
+  return fallback;
 }
 
-function useSpeech(onWord?: () => void) {
+/** Lyra's greeting, recorded once in a natural Gemini voice. Her answers use the device's voice. */
+const GREETING_AUDIO = "/audio/lyra-greeting.wav";
+
+function useSpeech(onWord?: (strength?: number) => void) {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const runRef = useRef(0);
   const onWordRef = useRef(onWord);
   onWordRef.current = onWord;
+  // The recorded clip that is playing, and a function that stops its level meter.
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const stopMeterRef = useRef<() => void>(() => {});
+
+  const stopAudio = () => {
+    stopMeterRef.current();
+    stopMeterRef.current = () => {};
+    const a = audioRef.current;
+    audioRef.current = null;
+    if (a) {
+      a.onended = a.onerror = null;
+      a.pause();
+    }
+  };
 
   const stop = useCallback(() => {
     runRef.current++;
+    stopAudio();
     if (canSpeak()) window.speechSynthesis.cancel();
     setSpeakingId(null);
   }, []);
 
-  const speak = useCallback((id: string, text: string) => {
-    if (!canSpeak()) return;
+  /** Speaks with the device's own voice, sentence by sentence. */
+  const speakWithDevice = (run: number, id: string, text: string) => {
+    if (!canSpeak()) {
+      setSpeakingId((cur) => (cur === id ? null : cur));
+      return;
+    }
     window.speechSynthesis.cancel();
-    const run = ++runRef.current;
-    setFailed(false);
     // Speak sentence by sentence: Chrome stops long single utterances after ~15 seconds.
     const chunks = (speechText(text).match(/[^.!?]+[.!?]*/g) || []).map((c) => c.trim()).filter(Boolean);
     if (!chunks.length) return;
@@ -88,8 +145,13 @@ function useSpeech(onWord?: () => void) {
     };
     chunks.forEach((chunk, i) => {
       const u = new SpeechSynthesisUtterance(chunk);
-      if (voice) u.voice = voice;
-      u.rate = 1;
+      if (voice) {
+        u.voice = voice;
+        u.lang = voice.lang;
+      }
+      // Gentle and unhurried, a touch brighter than the voice's default.
+      u.rate = 0.98;
+      u.pitch = 1.04;
       u.onstart = () => {
         started = true;
         onWordRef.current?.();
@@ -104,17 +166,89 @@ function useSpeech(onWord?: () => void) {
       window.speechSynthesis.speak(u);
     });
     setSpeakingId(id);
+  };
+
+  /** Plays a recorded clip; the wave follows its loudness. Falls back to the device voice if it can't play. */
+  const playClip = (run: number, id: string, url: string, text: string) => {
+    const audio = new Audio(url);
+    audioRef.current = audio;
+    let fellBack = false;
+    const fallBack = () => {
+      if (fellBack || runRef.current !== run) return;
+      fellBack = true;
+      stopAudio();
+      speakWithDevice(run, id, text);
+    };
+    // Measure how loud she is right now so the wave moves with her voice.
+    try {
+      const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx: AudioContext = new Ctx();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      ctx.createMediaElementSource(audio).connect(analyser);
+      analyser.connect(ctx.destination);
+      const data = new Uint8Array(analyser.fftSize);
+      let raf = 0;
+      const tick = () => {
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) {
+          const v = (data[i] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / data.length);
+        if (rms > 0.02) onWordRef.current?.(Math.min(1, 0.45 + rms * 4));
+        raf = requestAnimationFrame(tick);
+      };
+      audio.onplay = () => {
+        void ctx.resume();
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(tick);
+      };
+      stopMeterRef.current = () => {
+        cancelAnimationFrame(raf);
+        void ctx.close().catch(() => {});
+      };
+    } catch {
+      audio.onplay = () => onWordRef.current?.();
+    }
+    audio.onended = () => {
+      if (runRef.current !== run) return;
+      stopAudio();
+      setSpeakingId((cur) => (cur === id ? null : cur));
+    };
+    audio.onerror = fallBack;
+    setSpeakingId(id);
+    audio.play().catch(fallBack);
+  };
+
+  const speak = useCallback((id: string, text: string, clipUrl?: string) => {
+    stopAudio();
+    if (canSpeak()) window.speechSynthesis.cancel();
+    const run = ++runRef.current;
+    setFailed(false);
+    if (clipUrl) playClip(run, id, clipUrl, text);
+    else speakWithDevice(run, id, text);
   }, []);
 
-  // Voices load asynchronously in some browsers.
+  // Voices load asynchronously in some browsers: pick Lyra's voice again once they arrive.
   useEffect(() => {
-    if (canSpeak()) window.speechSynthesis.getVoices();
+    if (!canSpeak()) return;
+    const synth = window.speechSynthesis;
+    const refresh = () => {
+      cachedVoice = null;
+      pickVoice();
+    };
+    pickVoice();
+    synth.addEventListener?.("voiceschanged", refresh);
     return () => {
-      if (canSpeak()) window.speechSynthesis.cancel();
+      synth.removeEventListener?.("voiceschanged", refresh);
+      synth.cancel();
+      stopAudio();
     };
   }, []);
 
-  return { speakingId, speak, stop, supported: canSpeak(), failed };
+  return { speakingId, speak, stop, supported: canSpeak() || typeof Audio !== "undefined", failed };
 }
 
 // ---------- Reply formatting (paragraphs, bullets, bold) ----------
@@ -136,7 +270,7 @@ function Inline({ text }: { text: string }) {
   );
 }
 
-function OrionText({ text }: { text: string }) {
+function LyraText({ text }: { text: string }) {
   const blocks = text.replace(/^#{1,6}\s+/gm, "").split(/\n{2,}/);
   return (
     <div className="space-y-2.5">
@@ -192,15 +326,74 @@ function ClassicMic({ size = 20 }: { size?: number }) {
   );
 }
 
-function OrionBotIcon({ size = 28 }: { size?: number }) {
+// Lyra's icon: a glossy 3D blue orb, lit from the top left, with a small star at its heart.
+export function LyraBotIcon({ size = 28 }: { size?: number }) {
+  const id = useId().replace(/:/g, "");
   return (
-    <span
-      aria-hidden="true"
-      className="shrink-0 rounded-full bg-[#2444f0] text-white flex items-center justify-center"
-      style={{ width: size, height: size }}
-    >
-      <BotMessageSquare size={Math.round(size * 0.52)} strokeWidth={2} />
-    </span>
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" className="shrink-0 overflow-visible">
+      <defs>
+        {/* Body: bright sky blue where the light hits, deep navy on the shadow side */}
+        <radialGradient id={`${id}b`} cx="34%" cy="28%" r="78%">
+          <stop offset="0%" stopColor="#9db8ff" />
+          <stop offset="32%" stopColor="#4a6bff" />
+          <stop offset="68%" stopColor="#2444f0" />
+          <stop offset="100%" stopColor="#0d1a78" />
+        </radialGradient>
+        {/* Bounce light along the lower right rim */}
+        <radialGradient id={`${id}r`} cx="72%" cy="80%" r="45%">
+          <stop offset="0%" stopColor="#8fb0ff" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="#8fb0ff" stopOpacity="0" />
+        </radialGradient>
+        {/* Glossy highlight */}
+        <linearGradient id={`${id}h`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fff" stopOpacity="0.85" />
+          <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id={`${id}s`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#0a1460" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#0a1460" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {/* Soft contact shadow under the orb */}
+      <ellipse cx="20" cy="37.5" rx="12" ry="2.6" fill={`url(#${id}s)`} />
+      <circle cx="20" cy="19" r="17" fill={`url(#${id}b)`} />
+      <circle cx="20" cy="19" r="17" fill={`url(#${id}r)`} />
+      <circle cx="20" cy="19" r="16.6" fill="none" stroke="#fff" strokeOpacity="0.18" strokeWidth="0.8" />
+      <ellipse cx="15.5" cy="10.5" rx="9" ry="5.2" transform="rotate(-24 15.5 10.5)" fill={`url(#${id}h)`} />
+      {/* Four-point star */}
+      <path
+        d="M20 12.5c.7 3.9 2.6 5.8 6.5 6.5-3.9.7-5.8 2.6-6.5 6.5-.7-3.9-2.6-5.8-6.5-6.5 3.9-.7 5.8-2.6 6.5-6.5z"
+        fill="#fff"
+        style={{ filter: "drop-shadow(0 0 2px rgba(255,255,255,0.7))" }}
+      />
+    </svg>
+  );
+}
+
+// ---------- Rotating "Try …" hint in Voice mode ----------
+
+function RotatingHint({ hints, interval = 3200 }: { hints: string[]; interval?: number }) {
+  const [i, setI] = useState(0);
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    const t = window.setInterval(() => setI((n) => (n + 1) % hints.length), interval);
+    return () => window.clearInterval(t);
+  }, [hints.length, interval]);
+  return (
+    <p className="relative h-5 overflow-hidden text-[13px] font-sans leading-5 text-neutral-500 dark:text-neutral-400">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={i}
+          initial={{ opacity: 0, y: reduce ? 0 : 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: reduce ? 0 : -8 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          className="block truncate"
+        >
+          Try <span className="text-neutral-800 dark:text-neutral-200">“{hints[i]}”</span>
+        </motion.span>
+      </AnimatePresence>
+    </p>
   );
 }
 
@@ -210,7 +403,7 @@ function OrionBotIcon({ size = 28 }: { size?: number }) {
 const WAVE_BARS = [8, 13, 19, 24, 18];
 
 /**
- * A row of rounded bars that rise and fall slowly and smoothly while Orion is listening.
+ * A row of rounded bars that rise and fall slowly and smoothly while Lyra is listening.
  * Each bar has its own slow rhythm; the whole wave also swells a little with the voice (level).
  * "right" mirrors the bars, so both sides grow toward the mic.
  */
@@ -249,8 +442,12 @@ function SoundWave({ side, level }: { side: "left" | "right"; level: MotionValue
 const GLASS =
   "bg-white/70 dark:bg-[#1c1c20]/65 backdrop-blur-2xl backdrop-saturate-150 border border-white/60 dark:border-white/[0.12]";
 
-// The chip appears as the Orion icon and expands with its label straight away (no waiting).
-const CHIP_EXPAND_DELAY_MS = 0;
+// The chip appears as the Lyra icon and expands with its label straight away (no waiting).
+// The 3D orb arrives on its own first; once it has settled, the chip slowly opens out with its label.
+const CHIP_EXPAND_DELAY_MS = 650;
+// The chip waits for the page to finish arriving: the welcome splash lifting away (about 0.75 s)
+// and the project page's own entrance (title, text and first images, about 0.9 s).
+const PAGE_SETTLE_MS = 700;
 
 // ---------- Main component ----------
 
@@ -283,7 +480,7 @@ const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 const EASE_IN_OUT = [0.65, 0, 0.35, 1] as const;
 const CHIP_HEIGHT = 40;
 
-export default function OrionAssistant({
+export default function LyraAssistant({
   project,
   visible,
   isMobileNavVisible,
@@ -300,6 +497,8 @@ export default function OrionAssistant({
   const bottomOffset = isDesktop ? (isDesktopNavVisible ? 88 : 24) : isMobileNavVisible ? 88 : 20;
   const [open, setOpen] = useState(false);
   const [chipExpanded, setChipExpanded] = useState(false);
+  const { isLoaded } = useLoader();
+  const [pageSettled, setPageSettled] = useState(false);
   // True from opening until the closing animation has finished, so the chip only returns once the panel is back to chip size.
   const [panelMounted, setPanelMounted] = useState(false);
   // The chip returns without its fade-in when the panel has just shrunk back into it.
@@ -308,7 +507,7 @@ export default function OrionAssistant({
   const chipWidthRef = useRef(253);
   const viewport = useViewportSize();
   const reduceMotion = useReducedMotion();
-  const [messages, setMessages] = useState<OrionMessage[]>([]);
+  const [messages, setMessages] = useState<LyraMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -316,22 +515,22 @@ export default function OrionAssistant({
   const panelRef = useRef<HTMLElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const nextId = useRef(1);
-  // 0..1 "loudness" that drives the orb: the visitor's voice while listening, Orion's words while speaking.
+  // 0..1 "loudness" that drives the orb: the visitor's voice while listening, Lyra's words while speaking.
   const level = useMotionValue(0);
-  const { speakingId, speak, stop, supported: speechSupported, failed: speechFailed } = useSpeech(() =>
-    level.set(Math.max(level.get(), 0.75))
+  const { speakingId, speak, stop, supported: speechSupported, failed: speechFailed } = useSpeech((strength = 0.75) =>
+    level.set(Math.max(level.get(), strength))
   );
   const sendRef = useRef<(text: string) => void>(() => {});
-  // Voice mode opens on a single "Start" button. Start makes Orion greet the visitor out loud,
+  // Voice mode opens on a single "Start" button. Start makes Lyra greet the visitor out loud,
   // then it starts listening for their question on its own.
   const [greeted, setGreeted] = useState(false);
   const listenAfterGreetingRef = useRef(false);
   const voice = useVoiceInput({ onFinal: (text) => sendRef.current(text), level });
 
-  // Two ways to use Orion: Voice (talk and listen, no text) or Text (read and type). Remembered between visits.
+  // Two ways to use Lyra: Voice (talk and listen, no text) or Text (read and type). Remembered between visits.
   const [mode, setMode] = useState<"voice" | "text">(() => {
     try {
-      return localStorage.getItem("orion_mode") === "text" ? "text" : "voice";
+      return localStorage.getItem("lyra_mode") === "text" ? "text" : "voice";
     } catch {
       return "voice";
     }
@@ -346,7 +545,7 @@ export default function OrionAssistant({
     voice.clearError();
     setMode(next);
     try {
-      localStorage.setItem("orion_mode", next);
+      localStorage.setItem("lyra_mode", next);
     } catch {
       /* private mode: just don't remember */
     }
@@ -356,7 +555,13 @@ export default function OrionAssistant({
   };
 
   const projectKey = project?.id || "";
-  const notes = useMemo(() => cleanOrionNotes(project?.orionNotes ?? project?.noraNotes), [project?.orionNotes, project?.noraNotes]);
+  const brief = useMemo(() => cleanLyraBrief(project?.lyraBrief), [project?.lyraBrief]);
+  const sections = useMemo(() => cleanLyraSections(project?.lyraSections), [project?.lyraSections]);
+  // Suggested questions: the ones the AI wrote for this project, else the general ones.
+  const textSuggestions = brief?.questions.length ? brief.questions : TEXT_SUGGESTIONS;
+  const voiceHints = brief?.questions.length ? brief.questions : VOICE_HINTS;
+  const lyraOn = isLyraEnabled(project);
+  const notes = useMemo(() => cleanLyraNotes(project?.lyraNotes ?? project?.orionNotes ?? project?.noraNotes), [project?.lyraNotes, project?.orionNotes, project?.noraNotes]);
 
   // New project page: fresh conversation, nothing playing.
   useEffect(() => {
@@ -368,6 +573,7 @@ export default function OrionAssistant({
     listenAfterGreetingRef.current = false;
     setOpen(false);
     setChipExpanded(false);
+    setPageSettled(false);
     stop();
     voice.cancel();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -377,12 +583,19 @@ export default function OrionAssistant({
     if (!visible) setReturningFromPanel(false);
   }, [visible]);
 
-  // Icon first, then it expands to "Understand This Project with Orion" right away.
+  // Hold the chip back until the splash has gone and the page's entrance animations have finished.
   useEffect(() => {
-    if (!visible || chipExpanded) return;
+    if (pageSettled || !isLoaded || !visible) return;
+    const t = window.setTimeout(() => setPageSettled(true), PAGE_SETTLE_MS);
+    return () => window.clearTimeout(t);
+  }, [pageSettled, isLoaded, visible, projectKey]);
+
+  // Orb first, then it slowly expands to "Understand This Project with Lyra".
+  useEffect(() => {
+    if (!visible || !pageSettled || chipExpanded) return;
     const t = window.setTimeout(() => setChipExpanded(true), CHIP_EXPAND_DELAY_MS);
     return () => window.clearTimeout(t);
-  }, [visible, chipExpanded, projectKey]);
+  }, [visible, pageSettled, chipExpanded, projectKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -417,7 +630,7 @@ export default function OrionAssistant({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, stop]);
 
-  // The page doesn't scroll while Orion is open (the Text chat itself still can: it has data-lenis-prevent).
+  // The page doesn't scroll while Lyra is open (the Text chat itself still can: it has data-lenis-prevent).
   // Unlike the site's modal lock, this leaves the navbar as it is.
   useEffect(() => {
     if (!open) return;
@@ -451,7 +664,7 @@ export default function OrionAssistant({
     };
   }, [open]);
 
-  // While Orion speaks, each word bumps the orb and it eases back down between words.
+  // While Lyra speaks, each word bumps the orb and it eases back down between words.
   useEffect(() => {
     if (!speakingId) {
       if (!voice.listening) level.set(0);
@@ -467,7 +680,7 @@ export default function OrionAssistant({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speakingId]);
 
-  // Once the greeting has been spoken (or couldn't be), Orion listens for the visitor's question.
+  // Once the greeting has been spoken (or couldn't be), Lyra listens for the visitor's question.
   useEffect(() => {
     if (speakingId || !listenAfterGreetingRef.current) return;
     listenAfterGreetingRef.current = false;
@@ -487,7 +700,7 @@ export default function OrionAssistant({
     if (!text || loading || !project) return;
     stop();
     voice.clearError();
-    const userMsg: OrionMessage = { id: nextId.current++, sender: "user", text };
+    const userMsg: LyraMessage = { id: nextId.current++, sender: "user", text };
     const history = messages.map((m) => ({ sender: m.sender === "user" ? "user" : "ai", text: m.text }));
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
@@ -497,7 +710,7 @@ export default function OrionAssistant({
     abortRef.current = controller;
     let reply = "";
     try {
-      const res = await fetch("/api/orion", {
+      const res = await fetch("/api/lyra", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
@@ -514,6 +727,8 @@ export default function OrionAssistant({
             keyContributions: project.keyContributions,
             tags: project.tags,
             notes,
+            // What the admin set up on the Configure Lyra page: the AI-made brief, else the raw sections.
+            ...(brief ? { brief: brief.text, summary: brief.summary } : { sections }),
           },
         }),
       });
@@ -532,35 +747,35 @@ export default function OrionAssistant({
     const replyId = nextId.current++;
     const replyText =
       reply || "I couldn't connect just now. The case study on this page shows the work, or try asking me again in a moment.";
-    setMessages((prev) => [...prev, { id: replyId, sender: "orion", text: replyText }]);
+    setMessages((prev) => [...prev, { id: replyId, sender: "lyra", text: replyText }]);
     setLoading(false);
     // Voice mode answers out loud; Text mode only shows the answer.
     if (activeMode === "voice" && speechSupported) speak(`m${replyId}`, replyText);
   };
   sendRef.current = (text) => void send(text);
 
-  // Start: Orion says hello (it also appears in the Text chat), then listens.
+  // Start: Lyra says hello (it also appears in the Text chat), then listens.
   const startConversation = () => {
     if (greeted || loading) return;
     setGreeted(true);
     stop();
     voice.clearError();
     const id = nextId.current++;
-    setMessages((prev) => (prev.length ? prev : [{ id, sender: "orion", text: GREETING }]));
+    setMessages((prev) => (prev.length ? prev : [{ id, sender: "lyra", text: GREETING }]));
     if (speechSupported) {
       listenAfterGreetingRef.current = true;
-      speak("greeting", GREETING);
+      speak("greeting", GREETING, GREETING_AUDIO);
     } else if (voice.supported) {
       voice.start();
     }
   };
 
-  // What the orb does when tapped: talk, stop talking, or stop Orion speaking.
+  // What the orb does when tapped: talk, stop talking, or stop Lyra speaking.
   const onOrbTap = () => {
     if (!greeted && activeMode === "voice") return startConversation();
     if (voice.listening) return voice.stop();
     if (loading) return;
-    // While Orion talks, the mic lets the visitor jump in: Orion stops and listens.
+    // While Lyra talks, the mic lets the visitor jump in: Lyra stops and listens.
     listenAfterGreetingRef.current = false;
     if (voice.supported) {
       stop();
@@ -574,7 +789,7 @@ export default function OrionAssistant({
 
   const firstName = project.title.split(/[|–—-]/)[0].trim() || project.title;
   const lastQuestion = [...messages].reverse().find((m) => m.sender === "user")?.text || "";
-  const orbMode: OrionOrbMode = voice.listening
+  const orbMode: LyraOrbMode = voice.listening
     ? "listening"
     : loading
       ? "thinking"
@@ -590,31 +805,24 @@ export default function OrionAssistant({
     : loading
       ? { title: "Thinking…", sub: lastQuestion ? `“${lastQuestion}”` : "" }
       : speakingId
-        ? { title: "Orion is speaking…", sub: "Tap the mic to jump in." }
+        ? { title: "Lyra is speaking…", sub: "Tap the mic to jump in." }
         : voice.error
           ? { title: "Let's try that again", sub: voice.error }
           : !greeted
-            ? { title: "Meet Orion", sub: `Avinash's AI Guide to ${firstName}. Tap Start for a quick walkthrough.` }
+            ? { title: "Meet Lyra", sub: `Avinash's AI Guide to ${firstName}. Tap Start for a quick walkthrough.` }
             : hasAsked
-              ? { title: "Anything else?", sub: `Tap the mic to ask more about ${firstName}.` }
-              : { title: "What would you like to know?", sub: `Tap the mic and ask me about ${firstName}.` };
-  const orbLabel = voice.listening
-    ? "Stop listening and send"
-    : speakingId
-      ? "Stop Orion speaking"
-      : voice.supported
-        ? "Talk to Orion"
-        : "Type a question for Orion";
+              ? { title: "Anything else?", sub: "" }
+              : { title: "What would you like to know?", sub: "" }; // the rotating "Try …" hint shows here instead
 
   // The main voice control: a primary-blue "Start" pill at first. Once started, a round icon-only mic
   // (from the intro onwards), which shows a stop icon on a soft white fill while recording.
   const micLabel = voice.listening
     ? "Stop listening and send"
     : speakingId
-      ? "Interrupt Orion and speak"
+      ? "Interrupt Lyra and speak"
       : greeted
         ? "Speak your question"
-        : "Start talking with Orion";
+        : "Start talking with Lyra";
   const micButton = voice.supported ? (
     <button
       type="button"
@@ -697,14 +905,14 @@ export default function OrionAssistant({
         }}
       >
         <AnimatePresence custom={open}>
-          {visible && !open && !panelMounted && (
+          {lyraOn && visible && pageSettled && !open && !panelMounted && (
             <motion.button
-              key="orion-launcher"
+              key="lyra-launcher"
               type="button"
               custom={open}
               variants={{
-                hidden: { opacity: 0, y: 8 },
-                shown: { opacity: 1, y: 0 },
+                hidden: { opacity: 0, y: 8, scale: 0.6 },
+                shown: { opacity: 1, y: 0, scale: 1 },
                 // When the panel opens it takes the chip's exact place, so the chip vanishes at once.
                 gone: (opening: boolean) =>
                   opening ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: 8 },
@@ -712,32 +920,33 @@ export default function OrionAssistant({
               initial={returningFromPanel ? false : "hidden"}
               animate="shown"
               exit="gone"
-              transition={{ duration: 0.25, ease: "easeOut" }}
+              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
               ref={launcherRef}
               onClick={() => {
                 chipWidthRef.current = launcherRef.current?.getBoundingClientRect().width || chipWidthRef.current;
                 setPanelMounted(true);
                 setOpen(true);
               }}
-              aria-label={`Understand ${project.title} with Orion`}
+              aria-label={`Understand ${project.title} with Lyra`}
               className={`pointer-events-auto flex items-center h-10 p-[5px] rounded-full ${GLASS} shadow-[0_4px_14px_rgba(0,0,0,0.06)] text-neutral-900 dark:text-white cursor-pointer`}
             >
-              <OrionBotIcon size={28} />
+              <LyraBotIcon size={28} />
               {/* Only the label's width animates; the chip stays centered, so it grows evenly to both sides. */}
               <motion.span
                 initial={false}
                 animate={{ width: chipExpanded ? "auto" : 0 }}
-                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                // Starts quick, then slows down gradually as the label opens and the orb glides left.
+                transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
                 className="block overflow-hidden"
                 aria-hidden={!chipExpanded}
               >
                 <motion.span
                   initial={false}
-                  animate={{ opacity: chipExpanded ? 1 : 0 }}
-                  transition={{ duration: 0.3, delay: chipExpanded ? 0.15 : 0 }}
-                  className="block whitespace-nowrap pl-2 pr-2.5 text-[12.5px] font-sans font-semibold"
+                  animate={{ opacity: chipExpanded ? 1 : 0, x: chipExpanded ? 0 : -8 }}
+                  transition={{ duration: 0.55, delay: chipExpanded ? 0.12 : 0, ease: [0.16, 1, 0.3, 1] }}
+                  className="block whitespace-nowrap pl-2 pr-2.5 text-[12.5px] font-sans font-normal"
                 >
-                  Understand This Project with <span className="text-[#2444f0] dark:text-[#7aa0ff]">Orion</span>
+                  Understand This Project with <span className="font-semibold text-[#2444f0] dark:text-[#7aa0ff]">Lyra</span>
                 </motion.span>
               </motion.span>
             </motion.button>
@@ -758,10 +967,10 @@ export default function OrionAssistant({
         >
           {open && (
             <motion.section
-              key="orion-panel"
+              key="lyra-panel"
               ref={panelRef}
               role="dialog"
-              aria-label={`Orion, your guide to ${project.title}`}
+              aria-label={`Lyra, your guide to ${project.title}`}
               initial={{ width: chipWidthRef.current, height: CHIP_HEIGHT, borderRadius: CHIP_HEIGHT / 2 }}
               animate={{
                 width: panelWidth,
@@ -810,7 +1019,7 @@ export default function OrionAssistant({
                   <div className="flex justify-center">
                     <div
                       role="tablist"
-                      aria-label="How to use Orion"
+                      aria-label="How to use Lyra"
                       className="inline-flex p-1 rounded-full bg-black/[0.06] dark:bg-white/[0.08] border border-black/[0.04] dark:border-white/[0.06]"
                     >
                       {([
@@ -834,7 +1043,7 @@ export default function OrionAssistant({
                           >
                             {active && (
                               <motion.span
-                                layoutId="orion-mode-pill"
+                                layoutId="lyra-mode-pill"
                                 className="absolute inset-0 rounded-full bg-white dark:bg-white/[0.16] shadow-[0_1px_4px_rgba(0,0,0,0.15)]"
                                 transition={{ type: "spring", visualDuration: 0.3, bounce: 0.15 }}
                               />
@@ -849,7 +1058,7 @@ export default function OrionAssistant({
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
-                    aria-label="Close Orion"
+                    aria-label="Close Lyra"
                     title="Close"
                     className="w-9 h-9 justify-self-end rounded-full flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors cursor-pointer no-focus-outline focus-visible:ring-2 focus-visible:ring-[#7aa0ff]"
                   >
@@ -861,7 +1070,7 @@ export default function OrionAssistant({
                   /* ---------- Voice mode: talk and listen. No text to read. ---------- */
                   <>
                     <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center px-5">
-                      <OrionOrb size={130} mode={orbMode} level={level} label={orbLabel} disabled={loading} onClick={onOrbTap} />
+                      <LyraOrb size={130} mode={orbMode} level={level} />
                       <div aria-live="polite" className="w-full max-w-[460px] mt-6">
                         <AnimatePresence mode="wait" initial={false}>
                           <motion.p
@@ -872,17 +1081,18 @@ export default function OrionAssistant({
                             transition={{ duration: 0.18 }}
                             className="font-sans font-semibold text-[17px]"
                           >
-                            {status.title === "Meet Orion" ? (
+                            {status.title === "Meet Lyra" ? (
                               <>
-                                <span className="font-extralight">Meet</span> Orion
+                                <span className="font-extralight">Meet</span> Lyra
                               </>
                             ) : (
                               status.title
                             )}
                           </motion.p>
                         </AnimatePresence>
+                        {status.sub && (
                         <p
-                          className={`mt-1 min-h-[18px] text-[12.5px] font-sans leading-snug line-clamp-2 ${
+                          className={`mt-1 min-h-[18px] text-[13.5px] font-sans leading-snug line-clamp-2 ${
                             voice.listening && voice.interim
                               ? "text-neutral-900 dark:text-white"
                               : voice.error && !voice.listening
@@ -892,11 +1102,27 @@ export default function OrionAssistant({
                         >
                           {status.sub}
                         </p>
+                        )}
                         {speechFailed && (
                           <p role="status" className="mt-3 mx-auto max-w-[400px] px-3 py-2 rounded-xl text-[11.5px] font-sans text-amber-800 dark:text-amber-200 bg-amber-500/15">
-                            Your browser couldn't play Orion's voice. Check your sound, or switch to Text to read the answer.
+                            Your browser couldn't play Lyra's voice. Check your sound, or switch to Text to read the answer.
                           </p>
                         )}
+                      </div>
+                      {/* Once the conversation has started: example questions to ask, one at a time */}
+                      <div className="w-full max-w-[460px] mt-1.5 min-h-5" aria-hidden="true">
+                        <AnimatePresence initial={false}>
+                          {greeted && !speakingId && !loading && !(voice.listening && voice.interim) && (
+                            <motion.div
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              exit={{ opacity: 0 }}
+                              transition={{ duration: 0.2 }}
+                            >
+                              <RotatingHint hints={voiceHints} />
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
                       </div>
                     </div>
                     <div className="shrink-0 pt-2 pb-7">{micControl}</div>
@@ -912,23 +1138,27 @@ export default function OrionAssistant({
                       <div className="max-w-[680px] min-h-full mx-auto space-y-4 flex flex-col">
                         {messages.length === 0 && !loading && (
                           <div className="my-auto flex flex-col items-center text-center">
-                            <OrionBotIcon size={44} />
-                            <p className="mt-3 text-[17px] font-semibold text-neutral-900 dark:text-white">Hi, I'm Orion</p>
-                            <p className="mt-1 text-[12.5px] text-neutral-500 dark:text-neutral-400">
-                              Type a question about {firstName} below, or try one of these.
+                            <p className="text-[17px] font-semibold text-neutral-900 dark:text-white">
+                              <span className="font-extralight">Hi, I'm</span> Lyra
                             </p>
-                            <div className="mt-5 flex flex-wrap justify-center gap-2 max-w-[500px]">
-                              {TEXT_SUGGESTIONS.map((q) => (
+                            <p className="mt-1 text-[13.5px] leading-snug text-neutral-500 dark:text-neutral-400">
+                              Avinash's AI Guide to {firstName}. Tap Start for a quick walkthrough.
+                            </p>
+                          </div>
+                        )}
+                        {/* Starter questions sit at the bottom, just above the typing field */}
+                        {messages.length === 0 && !loading && (
+                          <div className="flex flex-wrap justify-center gap-2 mx-auto max-w-[540px]">
+                              {textSuggestions.map((q) => (
                                 <button
                                   key={q}
                                   type="button"
                                   onClick={() => void send(q)}
-                                  className="px-3.5 py-1.5 rounded-full bg-white/50 dark:bg-white/[0.06] border border-black/[0.08] dark:border-white/[0.12] text-[12.5px] text-neutral-800 dark:text-neutral-100 hover:border-[#2444f0] hover:text-[#2444f0] dark:hover:border-[#7aa0ff] dark:hover:text-[#9db8ff] transition-colors cursor-pointer"
+                                  className="px-3.5 py-1.5 rounded-full bg-white/[0.32] dark:bg-white/[0.028] border border-black/[0.048] dark:border-white/[0.064] text-[12.5px] text-neutral-800 dark:text-neutral-100 hover:border-[#2444f0] hover:text-[#2444f0] dark:hover:border-[#7aa0ff] dark:hover:text-[#9db8ff] transition-colors cursor-pointer"
                                 >
                                   {q}
                                 </button>
                               ))}
-                            </div>
                           </div>
                         )}
 
@@ -941,9 +1171,9 @@ export default function OrionAssistant({
                             </div>
                           ) : (
                             <div key={m.id} className="flex gap-2.5">
-                              <OrionBotIcon size={24} />
+                              <LyraBotIcon size={24} />
                               <div className="flex-1 min-w-0 pt-0.5">
-                                <OrionText text={m.text} />
+                                <LyraText text={m.text} />
                               </div>
                             </div>
                           )
@@ -951,12 +1181,12 @@ export default function OrionAssistant({
 
                         {messages.length > 0 && !hasAsked && !loading && (
                           <div className="flex flex-wrap gap-2 pl-[34px]">
-                            {TEXT_SUGGESTIONS.map((q) => (
+                            {textSuggestions.map((q) => (
                               <button
                                 key={q}
                                 type="button"
                                 onClick={() => void send(q)}
-                                className="px-3.5 py-1.5 rounded-full bg-white/50 dark:bg-white/[0.06] border border-black/[0.08] dark:border-white/[0.12] text-[12.5px] text-neutral-800 dark:text-neutral-100 hover:border-[#2444f0] hover:text-[#2444f0] dark:hover:border-[#7aa0ff] dark:hover:text-[#9db8ff] transition-colors cursor-pointer"
+                                className="px-3.5 py-1.5 rounded-full bg-white/[0.32] dark:bg-white/[0.028] border border-black/[0.048] dark:border-white/[0.064] text-[12.5px] text-neutral-800 dark:text-neutral-100 hover:border-[#2444f0] hover:text-[#2444f0] dark:hover:border-[#7aa0ff] dark:hover:text-[#9db8ff] transition-colors cursor-pointer"
                               >
                                 {q}
                               </button>
@@ -965,8 +1195,8 @@ export default function OrionAssistant({
                         )}
 
                         {loading && (
-                          <div className="flex gap-2.5 items-center" aria-live="polite" aria-label="Orion is thinking">
-                            <OrionBotIcon size={24} />
+                          <div className="flex gap-2.5 items-center" aria-live="polite" aria-label="Lyra is thinking">
+                            <LyraBotIcon size={24} />
                             <span className="flex gap-1">
                               {[0, 1, 2].map((i) => (
                                 <span
@@ -1003,13 +1233,13 @@ export default function OrionAssistant({
                             }
                           }}
                           placeholder={`Type a question about ${firstName}…`}
-                          aria-label="Type a question for Orion"
+                          aria-label="Type a question for Lyra"
                           className="flex-1 min-w-0 resize-none bg-transparent border-none outline-none ring-0 no-focus-outline focus-visible:outline-none py-1.5 text-[13.5px] font-sans text-neutral-900 dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus:outline-none max-h-28"
                         />
                         <button
                           type="submit"
                           disabled={!input.trim() || loading}
-                          aria-label="Send question to Orion"
+                          aria-label="Send question to Lyra"
                           className="w-8 h-8 shrink-0 rounded-full bg-[#2444f0] text-white flex items-center justify-center transition-opacity disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer hover:bg-[#1a35c8]"
                         >
                           <ArrowUp size={15} strokeWidth={2.5} />

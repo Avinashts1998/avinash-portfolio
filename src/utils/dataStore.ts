@@ -1,4 +1,5 @@
-import type { OrionNotes } from "./orionNotes";
+import type { LyraNotes } from "./lyraNotes";
+import type { LyraBrief, LyraSection } from "./lyraKnowledge";
 import { defaultProjectDesigningFolders } from "../services/projectDesigningService";
 import { isFirebaseConfigured, db } from "./firebase";
 import { isAdminAuthenticated } from "./auth";
@@ -356,10 +357,17 @@ export interface Project {
   theme?: "light" | "dark";
   tileColor?: string;
   readingBgColor?: string;
-  /** Facts the Ask Orion assistant on the project page may use (see utils/orionNotes.ts). */
-  orionNotes?: OrionNotes;
-  /** Older name of orionNotes (the assistant used to be called Nora); read only as a fallback. */
-  noraNotes?: OrionNotes;
+  /** Facts the Ask Lyra assistant on the project page may use (see utils/lyraNotes.ts). */
+  lyraNotes?: LyraNotes;
+  /** Lyra on this project page; on unless set to false (admin's Configure Lyra page). */
+  lyraEnabled?: boolean;
+  /** What the admin wrote for Lyra: headline + content sections. */
+  lyraSections?: LyraSection[];
+  /** What the AI made of the sections; Lyra answers from it. */
+  lyraBrief?: LyraBrief;
+  /** Older names of lyraNotes (the assistant was called Orion, and Nora before that); read only as fallbacks. */
+  orionNotes?: LyraNotes;
+  noraNotes?: LyraNotes;
 }
 
 /**

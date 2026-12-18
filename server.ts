@@ -9,7 +9,8 @@ import PDFDocument from "pdfkit";
 import nodemailer from "nodemailer";
 import { requireAdmin, isAdminRequest, rateLimit, escapeHtml, isValidEmail, capText, safeHttpsUrl, writeJsonAtomic, readJsonArray } from "./serverSecurity";
 import { generateChatReply } from "./src/utils/aiChatCore";
-import { generateOrionReply, readOrionProject } from "./src/utils/orionCore";
+import { generateLyraReply, readLyraProject } from "./src/utils/lyraCore";
+import { configureLyra, readLyraConfigureInput, LyraConfigureError } from "./src/utils/lyraConfigure";
 
 dotenv.config({ path: ".env.local" });
 dotenv.config();
@@ -1909,10 +1910,10 @@ app.post("/api/chat", aiLimiter, async (req, res) => {
   res.json({ success: true, reply, source });
 });
 
-// Orion: the AI guide on project pages. Answers about one project, only from its text and Orion notes.
-app.post("/api/orion", aiLimiter, async (req, res) => {
+// Lyra: the AI guide on project pages. Answers about one project, only from its text and Lyra notes.
+app.post("/api/lyra", aiLimiter, async (req, res) => {
   const message = capText(req.body?.message, 1000);
-  const project = readOrionProject(req.body?.project);
+  const project = readLyraProject(req.body?.project);
   if (!message || !project) {
     res.status(400).json({ error: "INVALID_REQUEST", message: "A message and a project are required." });
     return;
@@ -1924,8 +1925,30 @@ app.post("/api/orion", aiLimiter, async (req, res) => {
       }))
     : [];
 
-  const { reply, source } = await generateOrionReply(message, history, project);
+  const { reply, source } = await generateLyraReply(message, history, project);
   res.json({ success: true, reply, source });
+});
+
+// Configure Lyra (admin only): the AI turns the sections written for a project into Lyra's brief.
+const lyraConfigureLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 20, name: "lyra-configure" });
+app.post("/api/lyra-configure", requireAdmin, lyraConfigureLimiter, async (req, res) => {
+  const input = readLyraConfigureInput(req.body);
+  if (!input) {
+    res.status(400).json({ success: false, error: "INVALID_REQUEST", message: "Add at least one section with a headline or content." });
+    return;
+  }
+  try {
+    const brief = await configureLyra(input);
+    res.json({ success: true, brief });
+  } catch (err: any) {
+    const code = err instanceof LyraConfigureError ? err.code : "AI_FAILED";
+    console.error("[Lyra configure] Failed:", String(err?.message || err));
+    res.status(code === "NO_API_KEY" ? 503 : 502).json({
+      success: false,
+      error: code,
+      message: code === "NO_API_KEY" ? "The Gemini API key isn't set on the server." : "The AI couldn't process the sections. Please try again.",
+    });
+  }
 });
 
 // Start Express Server with Vite middleware for dev or static files for prod

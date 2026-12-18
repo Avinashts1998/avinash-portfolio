@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MotionValue } from "motion/react";
 
 /**
- * Voice input for Orion, using the browser's built-in speech recognition (Chrome, Edge, Safari).
+ * Voice input for Lyra, using the browser's built-in speech recognition (Chrome, Edge, Safari).
  * Shows what is heard as it is heard (interim), and hands the final text to onFinal when the
  * visitor stops talking. While listening it also measures the microphone level (0..1) into
  * `level`, so the orb can react to the voice. Firefox has no speech recognition: supported = false.

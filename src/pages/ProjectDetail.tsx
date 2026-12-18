@@ -9,7 +9,7 @@ import {
   Share, Check, ArrowDown, ArrowUp, Info, Home, Loader2
 } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
-import OrionAssistant from "../components/projects/OrionAssistant";
+import LyraAssistant from "../components/projects/LyraAssistant";
 import { getLenis } from "../hooks/useLenis";
 import { useLoader } from "../context/LoaderContext";
 import { useResumeModal } from "../context/ResumeModalContext";
@@ -2315,9 +2315,9 @@ export default function ProjectDetail() {
         document.body
       )}
 
-      {/* Orion: AI guide for this project (project pages only), in the place of the old scroll / go-to-top chip */}
+      {/* Lyra: AI guide for this project (project pages only), in the place of the old scroll / go-to-top chip */}
       {typeof document !== "undefined" && createPortal(
-        <OrionAssistant
+        <LyraAssistant
           project={dynamicProject}
           visible={!showShortDetails && !showShareModal && !isForwardHolding && !isEnteringForward && !isReversingOut}
           isMobileNavVisible={isMobileNavVisible}

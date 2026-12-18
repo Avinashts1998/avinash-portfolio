@@ -1,16 +1,16 @@
 import React, { useEffect, useRef } from "react";
 import { useReducedMotion, type MotionValue } from "motion/react";
 
-export type OrionOrbMode = "dormant" | "idle" | "listening" | "thinking" | "speaking";
+export type LyraOrbMode = "dormant" | "idle" | "listening" | "thinking" | "speaking";
 
 /**
- * Orion's voice wave: a ribbon of thin, braided strands and dots drawn on a canvas. It is the main
- * way to talk to Orion: tap it to speak. It reacts to what is happening:
+ * Lyra's voice wave: a ribbon of thin, braided strands and dots drawn on a canvas. It shows what
+ * Lyra is doing; it isn't tappable. It reacts to what is happening:
  * - dormant: before the visitor taps Start; barely moving, almost flat
- * - idle: light colour, slow and low
+ * - idle: light colour, calm: low and slow, so it stays in the background between turns
  * - listening: turns the site's primary blue, moves faster and swells with the visitor's voice (level)
  * - thinking: a quicker, tighter ripple
- * - speaking: soft blue, bumping with each spoken word (level)
+ * - speaking: soft blue, gliding slowly with the loudness of her voice (level)
  * Colour and motion ease between states, so changes never jump.
  */
 
@@ -28,12 +28,19 @@ const LIGHT: Record<"light" | "blue", Palette> = {
 };
 
 // How blue each state is (0 = light, 1 = primary blue), how tall and how fast.
-const TARGET: Record<OrionOrbMode, { blue: number; amp: number; speed: number }> = {
+const TARGET: Record<LyraOrbMode, { blue: number; amp: number; speed: number }> = {
   dormant: { blue: 0, amp: 0.12, speed: 0.18 },
-  idle: { blue: 0, amp: 0.42, speed: 0.55 },
+  idle: { blue: 0, amp: 0.2, speed: 0.3 },
   listening: { blue: 1, amp: 0.3, speed: 1 },
   thinking: { blue: 0.7, amp: 0.3, speed: 2.4 },
-  speaking: { blue: 0.75, amp: 0.45, speed: 1 },
+  speaking: { blue: 0.75, amp: 0.42, speed: 0.5 },
+};
+
+// How the wave follows the voice level. Listening reacts quickly to the visitor's voice;
+// while Lyra speaks it glides: slow to rise, slower to settle, and her loudness barely changes the speed.
+const FOLLOW = {
+  listening: { attack: 1e-6, release: 0.03, speedGain: 1.6, ampGain: 0.7 },
+  speaking: { attack: 0.03, release: 0.25, speedGain: 0.3, ampGain: 0.38 },
 };
 
 const STRANDS = 16;
@@ -41,21 +48,15 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const mix = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const rgba = (c: RGB, a: number) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 
-export default function OrionOrb({
+export default function LyraOrb({
   size,
   mode,
   level,
-  label,
-  disabled,
-  onClick,
 }: {
   /** Height of the wave in px; it fills the available width. */
   size: number;
-  mode: OrionOrbMode;
+  mode: LyraOrbMode;
   level: MotionValue<number>;
-  label: string;
-  disabled?: boolean;
-  onClick: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const glowRef = useRef<HTMLSpanElement>(null);
@@ -84,7 +85,7 @@ export default function OrionOrb({
     ro.observe(canvas);
 
     // Eased state, so colour and motion glide between modes
-    const s = { blue: TARGET[modeRef.current].blue, amp: TARGET[modeRef.current].amp, speed: TARGET[modeRef.current].speed, voice: 0, t: 0 };
+    const s = { blue: TARGET[modeRef.current].blue, amp: TARGET[modeRef.current].amp, speed: TARGET[modeRef.current].speed, voice: 0, t: 0, speedGain: FOLLOW.listening.speedGain, ampGain: FOLLOW.listening.ampGain };
     let last = performance.now();
     let raf = 0;
 
@@ -97,9 +98,13 @@ export default function OrionOrb({
       s.amp = lerp(s.amp, target.amp, ease);
       s.speed = lerp(s.speed, target.speed, ease);
       const heard = Math.min(1, level.get());
-      s.voice = lerp(s.voice, heard, heard > s.voice ? 1 - Math.pow(1e-6, dt) : 1 - Math.pow(0.03, dt));
+      const follow = modeRef.current === "speaking" ? FOLLOW.speaking : FOLLOW.listening;
+      s.voice = lerp(s.voice, heard, 1 - Math.pow(heard > s.voice ? follow.attack : follow.release, dt));
+      // The gains themselves ease too, so switching between listening and speaking never jumps.
+      s.speedGain = lerp(s.speedGain, follow.speedGain, ease);
+      s.ampGain = lerp(s.ampGain, follow.ampGain, ease);
       // Louder voice: taller, faster wave
-      if (!reduceMotion) s.t += dt * (s.speed + s.voice * 1.6);
+      if (!reduceMotion) s.t += dt * (s.speed + s.voice * s.speedGain);
 
       const dark = document.documentElement.classList.contains("dark");
       const pal = dark ? DARK : LIGHT;
@@ -117,7 +122,7 @@ export default function OrionOrb({
       ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
 
       const mid = h / 2;
-      const amp = (h / 2) * Math.min(0.96, s.amp + s.voice * 0.7);
+      const amp = (h / 2) * Math.min(0.96, s.amp + s.voice * s.ampGain);
       const t = s.t;
       const step = Math.max(3, Math.round(w / 140));
 
@@ -175,12 +180,10 @@ export default function OrionOrb({
   }, [level, reduceMotion]);
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      className="relative w-full max-w-[520px] shrink-0 rounded-2xl cursor-pointer disabled:cursor-default no-focus-outline focus-visible:ring-2 focus-visible:ring-[#7aa0ff]"
+    // Display only: talking to Lyra is done with the Start / mic button, not by tapping the wave.
+    <div
+      aria-hidden="true"
+      className="relative w-full max-w-[520px] shrink-0 pointer-events-none select-none"
       style={{ height: size }}
     >
       {/* Soft blue glow behind the wave; stronger while listening and with the voice */}
@@ -195,6 +198,6 @@ export default function OrionOrb({
         }}
       />
       <canvas ref={canvasRef} aria-hidden="true" className="relative block w-full h-full" />
-    </button>
+    </div>
   );
 }

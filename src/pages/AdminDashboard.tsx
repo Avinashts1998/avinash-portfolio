@@ -33,8 +33,7 @@ import { isFirebaseConfigured, auth } from "../utils/firebase";
 import { isAdminAuthenticated, clearAdminSession, watchAdminAuth, adminFetch } from "../utils/auth";
 import CreateProjectModal from "../components/admin/CreateProjectModal";
 import KeyContributionsInput from "../components/admin/KeyContributionsInput";
-import OrionNotesInput from "../components/admin/OrionNotesInput";
-import { ORION_NOTE_FIELDS } from "../utils/orionNotes";
+import { LYRA_NOTE_FIELDS } from "../utils/lyraNotes";
 import { isMediaVideo } from "../utils/mediaUtils";
 import MediaThumbnailManager, { ThumbnailMediaItem } from "../components/admin/MediaThumbnailManager";
 import ProjectTileColorPicker from "../components/admin/ProjectTileColorPicker";
@@ -2043,16 +2042,18 @@ export default function AdminDashboard() {
       isUnpublished: isUnpub,
       isPublished: !isUnpub,
       isComingSoon: Boolean(currentProject.isComingSoon),
-      // Every Orion field is saved (blank ones as ""), so clearing a note really clears it in Firestore.
-      orionNotes: Object.fromEntries(
-        ORION_NOTE_FIELDS.map((f) => [f.key, ((currentProject.orionNotes ?? currentProject.noraNotes)?.[f.key] || "").trim().slice(0, f.max)])
+      // Every Lyra field is saved (blank ones as ""), so clearing a note really clears it in Firestore.
+      lyraNotes: Object.fromEntries(
+        LYRA_NOTE_FIELDS.map((f) => [f.key, ((currentProject.lyraNotes ?? currentProject.orionNotes ?? currentProject.noraNotes)?.[f.key] || "").trim().slice(0, f.max)])
       ),
     };
 
     const index = projects.findIndex((p) => p.id === currentProject.id);
 
     if (index > -1) {
-      await projectService.updateProject(currentProject.id, normalizedProject);
+      // Lyra's setup (on/off, sections, brief) is managed on her own page: never overwrite it from here.
+      const { lyraEnabled: _on, lyraSections: _sections, lyraBrief: _brief, ...projectFields } = normalizedProject;
+      await projectService.updateProject(currentProject.id, projectFields);
       showToast(`Project "${currentProject.title}" successfully updated`);
     } else {
       await projectService.createProject(normalizedProject as Project);
@@ -3011,6 +3012,27 @@ export default function AdminDashboard() {
                                         >
                                           <Edit size={14} className="text-[var(--blue)]" />
                                           <span>Edit Project</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            navigate(`/admin/projects/${project.id}/lyra`);
+                                          }}
+                                          className="px-3.5 py-1.5 rounded-full bg-[#2444f0] hover:bg-[#1f3be0] text-white text-xs font-sans font-semibold shadow-md hover:scale-105 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+                                        >
+                                          <Sparkles size={13} />
+                                          <span>Configure Lyra</span>
+                                          {/* Status: off, set up, or not set up yet */}
+                                          <span
+                                            aria-hidden="true"
+                                            className={`w-1.5 h-1.5 rounded-full ${
+                                              project.lyraEnabled === false ? "bg-white/40" : project.lyraBrief ? "bg-emerald-400" : "bg-amber-300"
+                                            }`}
+                                          />
+                                          <span className="sr-only">
+                                            {project.lyraEnabled === false ? "(Lyra is off)" : project.lyraBrief ? "(configured)" : "(not configured yet)"}
+                                          </span>
                                         </button>
                                         <button
                                           type="button"
@@ -5342,12 +5364,32 @@ export default function AdminDashboard() {
                       />
                     </div>
 
-                    {/* Orion notes: what the Ask Orion assistant on this project page may say */}
+                    {/* Lyra: set up on her own page (sections + AI configure); older notes are carried over there */}
                     <div className="pt-2">
-                      <OrionNotesInput
-                        value={currentProject.orionNotes ?? currentProject.noraNotes}
-                        onChange={(orionNotes) => setCurrentProject({ ...currentProject, orionNotes })}
-                      />
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 py-3">
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-sans font-medium text-[var(--ink)]">Lyra, the AI guide</p>
+                          <p className="text-[11.5px] font-sans text-[var(--muted)]">
+                            {projects.some((p) => p.id === currentProject.id)
+                              ? currentProject.lyraEnabled === false
+                                ? "Off for this project."
+                                : currentProject.lyraBrief
+                                  ? "Configured. Add or change what she knows on her setup page."
+                                  : "Not configured yet. Add what she should know on her setup page."
+                              : "Save the project first, then configure Lyra from its card."}
+                          </p>
+                        </div>
+                        {projects.some((p) => p.id === currentProject.id) && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/admin/projects/${currentProject.id}/lyra`)}
+                            className="h-8 px-3.5 rounded-full bg-[#2444f0] hover:bg-[#1f3be0] text-white text-xs font-sans font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+                          >
+                            <Sparkles size={13} />
+                            Configure Lyra
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {/* Metadata Strip: Project Type, Category, Product Type & Button Text */}

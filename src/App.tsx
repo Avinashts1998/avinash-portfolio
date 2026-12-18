@@ -33,6 +33,7 @@ import AdminLogin from "./pages/AdminLogin";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminBackgroundManager from "./pages/AdminBackgroundManager";
 import AdminArrangeFeaturedProjects from "./pages/AdminArrangeFeaturedProjects";
+import AdminLyraSetup from "./pages/AdminLyraSetup";
 import ProjectDetail from "./pages/ProjectDetail";
 import SubmitTestimonial from "./pages/SubmitTestimonial";
 import Testimonials from "./pages/Testimonials";
@@ -633,6 +634,7 @@ export default function App() {
                     <Route path="/admin" element={<AdminDashboard />} />
                     <Route path="/admin/backgrounds" element={<AdminBackgroundManager />} />
                     <Route path="/admin/arrange-featured-projects" element={<AdminArrangeFeaturedProjects />} />
+                    <Route path="/admin/projects/:id/lyra" element={<AdminLyraSetup />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Routes>
                   {!hideLayout && <Footer />}
