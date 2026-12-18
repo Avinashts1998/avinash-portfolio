@@ -326,6 +326,62 @@ function ClassicMic({ size = 20 }: { size?: number }) {
   );
 }
 
+// A small styled tooltip in place of the browser's plain one: a rounded pill that fades in after a short
+// hover (mouse) or on keyboard focus, and hides on press. It's visual only: the button keeps its aria-label.
+function LyraTip({
+  label,
+  side = "top",
+  children,
+}: {
+  label?: string;
+  side?: "top" | "bottom";
+  children: React.ReactNode;
+}) {
+  const [show, setShow] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const hide = () => {
+    window.clearTimeout(timer.current);
+    setShow(false);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return (
+    <span
+      className="relative inline-flex"
+      onPointerEnter={(e) => {
+        if (e.pointerType !== "mouse") return;
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setShow(true), 350);
+      }}
+      onPointerLeave={hide}
+      onPointerDown={hide}
+      onFocus={(e) => {
+        if ((e.target as HTMLElement).matches?.(":focus-visible")) setShow(true);
+      }}
+      onBlur={hide}
+    >
+      {children}
+      <AnimatePresence>
+        {show && label && (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 ${side === "top" ? "bottom-full mb-2.5" : "top-full mt-2"}`}
+          >
+            <motion.span
+              initial={{ opacity: 0, y: side === "top" ? 4 : -4, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.1 } }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              className="block whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] leading-none font-sans font-medium bg-black/60 text-white border border-white/10 shadow-[0_6px_20px_rgba(0,0,0,0.3)] backdrop-blur-md"
+            >
+              {label}
+            </motion.span>
+          </span>
+        )}
+      </AnimatePresence>
+    </span>
+  );
+}
+
 // Lyra's icon: a glossy 3D blue orb, lit from the top left, with a small star at its heart.
 export function LyraBotIcon({ size = 28 }: { size?: number }) {
   const id = useId().replace(/:/g, "");
@@ -831,7 +887,6 @@ export default function LyraAssistant({
       disabled={loading}
       aria-pressed={voice.listening}
       aria-label={micLabel}
-      title={micLabel}
       className={`h-12 ${greeted ? "w-12" : "px-7"} rounded-full flex items-center justify-center font-sans font-semibold text-[15px] text-white transition-[background-color,box-shadow,transform] duration-200 hover:scale-105 active:scale-95 disabled:opacity-60 disabled:cursor-default disabled:hover:scale-100 cursor-pointer no-focus-outline focus-visible:ring-2 focus-visible:ring-[#7aa0ff] ${
         voice.listening
           ? "relative bg-black/[0.06] !text-neutral-900 dark:bg-white/[0.12] dark:!text-white hover:bg-black/[0.1] dark:hover:bg-white/[0.18]"
@@ -871,7 +926,7 @@ export default function LyraAssistant({
           </motion.span>
         )}
       </AnimatePresence>
-      {micButton}
+      <LyraTip label={micLabel}>{micButton}</LyraTip>
       <AnimatePresence initial={false}>
         {voice.listening && (
           <motion.span
@@ -1030,13 +1085,13 @@ export default function LyraAssistant({
                         const active = activeMode === key;
                         const unavailable = key === "voice" && !voice.supported;
                         return (
+                          <React.Fragment key={key}>
+                          <LyraTip side="bottom" label={unavailable ? "Voice isn't available in this browser" : undefined}>
                           <button
-                            key={key}
                             type="button"
                             role="tab"
                             aria-selected={active}
                             disabled={unavailable}
-                            title={unavailable ? "Voice isn't available in this browser" : undefined}
                             onClick={() => switchMode(key)}
                             className={`relative inline-flex items-center gap-1.5 h-8 px-4 rounded-full text-[12.5px] font-sans font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed no-focus-outline focus-visible:ring-2 focus-visible:ring-[#7aa0ff] ${
                               active ? "text-neutral-900 dark:text-white" : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200"
@@ -1052,19 +1107,24 @@ export default function LyraAssistant({
                             <Icon size={14} strokeWidth={1.8} className="relative" />
                             <span className="relative">{label}</span>
                           </button>
+                          </LyraTip>
+                          </React.Fragment>
                         );
                       })}
                     </div>
                   </div>
+                  <span className="justify-self-end">
+                  <LyraTip label="Close" side="bottom">
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
                     aria-label="Close Lyra"
-                    title="Close"
-                    className="w-9 h-9 justify-self-end rounded-full flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors cursor-pointer no-focus-outline focus-visible:ring-2 focus-visible:ring-[#7aa0ff]"
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors cursor-pointer no-focus-outline focus-visible:ring-2 focus-visible:ring-[#7aa0ff]"
                   >
                     <X size={18} />
                   </button>
+                  </LyraTip>
+                  </span>
                 </header>
 
                 {activeMode === "voice" ? (
