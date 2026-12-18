@@ -4,13 +4,13 @@ import { useReducedMotion, type MotionValue } from "motion/react";
 export type LyraOrbMode = "dormant" | "idle" | "listening" | "thinking" | "speaking";
 
 /**
- * Lyra's voice wave: a ribbon of thin, braided strands and dots drawn on a canvas. It shows what
- * Lyra is doing; it isn't tappable. It reacts to what is happening:
- * - dormant: before the visitor taps Start; barely moving, almost flat
- * - idle: light colour, calm: low and slow, so it stays in the background between turns
- * - listening: turns the site's primary blue, moves faster and swells with the visitor's voice (level)
- * - thinking: a quicker, tighter ripple
- * - speaking: soft blue, gliding slowly with the loudness of her voice (level)
+ * Lyra's voice bars: a row of rounded bars, mirrored around the centre line, drawn on a canvas.
+ * They show what Lyra is doing; they aren't tappable. They react to what is happening:
+ * - dormant: before the visitor taps Start; a row of small, still dots
+ * - idle: light colour, a slow gentle breathing between turns
+ * - listening: turns the site's primary blue and rises with the visitor's voice (level)
+ * - thinking: a soft pulse travels along the bars
+ * - speaking: soft blue, the bars rise and fall with the loudness of her voice (level)
  * Colour and motion ease between states, so changes never jump.
  */
 
@@ -29,21 +29,23 @@ const LIGHT: Record<"light" | "blue", Palette> = {
 
 // How blue each state is (0 = light, 1 = primary blue), how tall and how fast.
 const TARGET: Record<LyraOrbMode, { blue: number; amp: number; speed: number }> = {
-  dormant: { blue: 0, amp: 0.12, speed: 0.18 },
-  idle: { blue: 0, amp: 0.2, speed: 0.3 },
-  listening: { blue: 1, amp: 0.3, speed: 1 },
-  thinking: { blue: 0.7, amp: 0.3, speed: 2.4 },
-  speaking: { blue: 0.75, amp: 0.42, speed: 0.5 },
+  dormant: { blue: 0, amp: 0.04, speed: 0.25 },
+  idle: { blue: 0, amp: 0.12, speed: 0.45 },
+  listening: { blue: 1, amp: 0.16, speed: 1.1 },
+  thinking: { blue: 0.7, amp: 0.5, speed: 1 },
+  speaking: { blue: 0.75, amp: 0.22, speed: 0.9 },
 };
 
 // How the wave follows the voice level. Listening reacts quickly to the visitor's voice;
 // while Lyra speaks it glides: slow to rise, slower to settle, and her loudness barely changes the speed.
 const FOLLOW = {
-  listening: { attack: 1e-6, release: 0.03, speedGain: 1.6, ampGain: 0.7 },
-  speaking: { attack: 0.03, release: 0.25, speedGain: 0.3, ampGain: 0.38 },
+  listening: { attack: 1e-4, release: 0.05, speedGain: 1.2, ampGain: 0.8 },
+  speaking: { attack: 0.02, release: 0.2, speedGain: 0.5, ampGain: 0.7 },
 };
 
-const STRANDS = 16;
+const BARS = 29;
+const BAR_WIDTH = 5;
+const BAR_GAP = 5;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const mix = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const rgba = (c: RGB, a: number) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
@@ -86,6 +88,8 @@ export default function LyraOrb({
 
     // Eased state, so colour and motion glide between modes
     const s = { blue: TARGET[modeRef.current].blue, amp: TARGET[modeRef.current].amp, speed: TARGET[modeRef.current].speed, voice: 0, t: 0, speedGain: FOLLOW.listening.speedGain, ampGain: FOLLOW.listening.ampGain };
+    let think = modeRef.current === "thinking" ? 1 : 0;
+    const heights = new Float32Array(BARS); // each bar's current height, 0..1, eased frame to frame
     let last = performance.now();
     let raf = 0;
 
@@ -103,6 +107,7 @@ export default function LyraOrb({
       // The gains themselves ease too, so switching between listening and speaking never jumps.
       s.speedGain = lerp(s.speedGain, follow.speedGain, ease);
       s.ampGain = lerp(s.ampGain, follow.ampGain, ease);
+      think = lerp(think, modeRef.current === "thinking" ? 1 : 0, ease);
       // Louder voice: taller, faster wave
       if (!reduceMotion) s.t += dt * (s.speed + s.voice * s.speedGain);
 
@@ -122,51 +127,51 @@ export default function LyraOrb({
       ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
 
       const mid = h / 2;
-      const amp = (h / 2) * Math.min(0.96, s.amp + s.voice * s.ampGain);
       const t = s.t;
-      const step = Math.max(3, Math.round(w / 140));
+      const amp = Math.min(1, s.amp + s.voice * s.ampGain);
+      const count = Math.max(5, Math.min(BARS, Math.floor((w + BAR_GAP) / (BAR_WIDTH + BAR_GAP))));
+      const total = count * BAR_WIDTH + (count - 1) * BAR_GAP;
+      const x0 = (w - total) / 2;
+      const minH = BAR_WIDTH; // a resting bar is a round dot
+      const maxH = h * 0.86;
+      // The pulse that travels along the bars while thinking (wraps around past both ends)
+      const pulse = ((t * 0.55) % 1.5) - 0.25;
+      const glide = 1 - Math.pow(0.0005, dt); // bars glide to their new height
 
-      const grad = ctx.createLinearGradient(0, 0, w, 0);
-      grad.addColorStop(0, rgba(edge, 0));
-      grad.addColorStop(0.18, rgba(edge, 0.9));
-      grad.addColorStop(0.5, rgba(core, 1));
-      grad.addColorStop(0.82, rgba(edge, 0.9));
-      grad.addColorStop(1, rgba(edge, 0));
+      for (let i = 0; i < count; i++) {
+        const u = count === 1 ? 0.5 : i / (count - 1); // 0..1 across the row
+        // Taller in the middle, shorter towards the ends
+        const env = 0.3 + 0.7 * Math.exp(-Math.pow((u - 0.5) / 0.3, 2));
+        // Several slow waves at different rates, so each bar moves on its own but smoothly
+        const ripple =
+          0.5 +
+          0.27 * Math.sin(i * 1.73 + t * 2.3) +
+          0.15 * Math.sin(i * 0.61 - t * 1.7) +
+          0.08 * Math.sin(i * 2.9 + t * 3.6);
+        const voiced = env * ripple * amp;
+        const thinking = 0.12 + 0.6 * Math.exp(-Math.pow((u - pulse) / 0.09, 2));
+        const target = lerp(voiced, thinking * amp, think);
+        heights[i] = reduceMotion ? target : lerp(heights[i], target, glide);
 
-      for (let i = 0; i < STRANDS; i++) {
-        const u = i / (STRANDS - 1) - 0.5; // -0.5 .. 0.5 across the ribbon
-        const phase = u * 2.6;
-        const yAt = (x: number) => {
-          const nx = x / w;
-          // Bell-shaped envelope: calm at the edges, full in the middle
-          const env = 0.18 + 0.82 * Math.exp(-Math.pow((nx - 0.5) / 0.24, 2));
-          const wave =
-            Math.sin(nx * 9.5 + t * 2.1 + phase) * 0.55 +
-            Math.sin(nx * 4.2 - t * 1.4 + phase * 0.6) * 0.3 +
-            Math.sin(nx * 17 + t * 3.3 - phase * 1.3) * 0.15;
-          return mid + amp * env * wave + u * amp * 0.35 * env;
-        };
-
-        // Centre strands are brighter; everything brightens with the voice
-        const strength = (1 - Math.abs(u) * 1.4) * (1 + s.voice * 0.6);
-        if (i % 2 === 0) {
-          ctx.beginPath();
-          for (let x = 0; x <= w; x += step) {
-            const y = yAt(x);
-            if (x === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
-          ctx.strokeStyle = grad;
-          ctx.globalAlpha = Math.max(0.08, 0.5 * strength);
-          ctx.lineWidth = 1;
-          ctx.stroke();
-        } else {
-          ctx.fillStyle = grad;
-          ctx.globalAlpha = Math.max(0.12, 0.75 * strength);
-          for (let x = 0; x <= w; x += step + 1) {
-            ctx.fillRect(x, yAt(x) - 0.75, 1.5, 1.5);
-          }
-        }
+        const bh = minH + (maxH - minH) * Math.max(0, Math.min(1, heights[i]));
+        const x = x0 + i * (BAR_WIDTH + BAR_GAP);
+        const y = mid - bh / 2;
+        const g = ctx.createLinearGradient(0, y, 0, y + bh);
+        g.addColorStop(0, rgba(edge, 1));
+        g.addColorStop(0.5, rgba(core, 1));
+        g.addColorStop(1, rgba(edge, 1));
+        ctx.fillStyle = g;
+        // Bars fade a little towards the ends of the row
+        ctx.globalAlpha = 0.45 + 0.55 * env;
+        const r = BAR_WIDTH / 2;
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + BAR_WIDTH, y, x + BAR_WIDTH, y + bh, r);
+        ctx.arcTo(x + BAR_WIDTH, y + bh, x, y + bh, r);
+        ctx.arcTo(x, y + bh, x, y, r);
+        ctx.arcTo(x, y, x + BAR_WIDTH, y, r);
+        ctx.closePath();
+        ctx.fill();
       }
       ctx.globalAlpha = 1;
       raf = requestAnimationFrame(draw);
@@ -186,7 +191,7 @@ export default function LyraOrb({
       className="relative w-full max-w-[520px] shrink-0 pointer-events-none select-none"
       style={{ height: size }}
     >
-      {/* Soft blue glow behind the wave; stronger while listening and with the voice */}
+      {/* Soft blue glow behind the bars; stronger while listening and with the voice */}
       <span
         ref={glowRef}
         aria-hidden="true"
