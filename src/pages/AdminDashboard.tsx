@@ -5375,7 +5375,7 @@ export default function AdminDashboard() {
                                 ? "Off for this project."
                                 : currentProject.lyraBrief
                                   ? "Configured. Add or change what she knows on her setup page."
-                                  : "Not configured yet. Add what she should know on her setup page."
+                                  : "Not configured yet, so she doesn't appear on this project. Add what she should know on her setup page."
                               : "Save the project first, then configure Lyra from its card."}
                           </p>
                         </div>

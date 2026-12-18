@@ -350,7 +350,7 @@ export default function AdminLyraSetup() {
             <div>
               <p className="text-[13px] font-sans font-medium">Lyra on this project</p>
               <p className="text-[11.5px] font-sans text-[var(--muted)]">
-                {enabled ? "Visitors can talk to her on the page." : "Hidden from visitors."}
+                {!enabled ? "Hidden from visitors." : brief ? "Visitors can talk to her on the page." : "She'll appear once you configure her."}
               </p>
             </div>
             <button

@@ -560,7 +560,8 @@ export default function LyraAssistant({
   // Suggested questions: the ones the AI wrote for this project, else the general ones.
   const textSuggestions = brief?.questions.length ? brief.questions : TEXT_SUGGESTIONS;
   const voiceHints = brief?.questions.length ? brief.questions : VOICE_HINTS;
-  const lyraOn = isLyraEnabled(project);
+  // Lyra appears only on projects that have been configured for her, and not switched off.
+  const lyraOn = Boolean(brief) && isLyraEnabled(project);
   const notes = useMemo(() => cleanLyraNotes(project?.lyraNotes ?? project?.orionNotes ?? project?.noraNotes), [project?.lyraNotes, project?.orionNotes, project?.noraNotes]);
 
   // New project page: fresh conversation, nothing playing.
