@@ -113,6 +113,9 @@ export class HangingCard {
   pullProgress = 0
   active = true
   accumulator = 0
+  // The size the canvas was last laid out for: resizing to the same size is skipped, because
+  // renderer.setSize() reallocates the WebGL drawing buffer and causes a visible hitch mid-scroll.
+  private laidOutFor = ''
   time = 0
 
   anchor = { x: 0, y: 0 }
@@ -456,7 +459,7 @@ export class HangingCard {
     }
   }
 
-  resize() {
+  resize(force = false) {
     const w = this.container.clientWidth
     const h = this.container.clientHeight
     if (!w || !h) {
@@ -469,6 +472,9 @@ export class HangingCard {
       }
       return
     }
+    const key = `${w}x${h}@${window.innerHeight}x${this.renderer.getPixelRatio()}`
+    if (key === this.laidOutFor && !force) return
+    this.laidOutFor = key
     this.renderer.setSize(w, h, true)
     this.renderer.domElement.style.width = '100%'
     this.renderer.domElement.style.height = '100%'
@@ -540,7 +546,7 @@ export class HangingCard {
     this.yaw = this.yawTarget
 
     this.introTimeline = gsap
-      .timeline({ delay: 0.25, onComplete: () => this.resize() })
+      .timeline({ delay: 0.25, onComplete: () => this.resize(true) })
       .to(this.anchor, { y: () => this.rest!.y, duration: 1.2, ease: 'power3.out' }, 0)
       .to(this.anchor, { x: 0, duration: 0.9, ease: 'power2.inOut' }, 0)
       .to(this, { yawTarget: 0, duration: 1.8, ease: 'power3.out' }, 0.15)
