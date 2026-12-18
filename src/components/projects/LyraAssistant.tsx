@@ -1079,7 +1079,7 @@ export default function LyraAssistant({
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -4 }}
                             transition={{ duration: 0.18 }}
-                            className="font-sans font-semibold text-[17px]"
+                            className="font-sans font-semibold text-[20px] leading-snug"
                           >
                             {status.title === "Meet Lyra" ? (
                               <>
