@@ -1,5 +1,6 @@
 import type { LyraNotes } from "./lyraNotes";
 import type { LyraBrief, LyraSection } from "./lyraKnowledge";
+import type { ProjectProtection } from "./projectVault";
 import { defaultProjectDesigningFolders } from "../services/projectDesigningService";
 import { isFirebaseConfigured, db } from "./firebase";
 import { isAdminAuthenticated } from "./auth";
@@ -368,6 +369,8 @@ export interface Project {
   /** Older names of lyraNotes (the assistant was called Orion, and Nora before that); read only as fallbacks. */
   orionNotes?: LyraNotes;
   noraNotes?: LyraNotes;
+  /** Password protection: when enabled, the case-study content lives in the locked vault (utils/projectVault.ts). */
+  protection?: ProjectProtection;
 }
 
 /**

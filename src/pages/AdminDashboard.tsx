@@ -6,10 +6,12 @@ import {
   RefreshCw, ArrowRight, ArrowLeft, Settings, Bell, BellOff, Check, ShieldAlert, Mail, Info, Clock, CheckCheck, User, UserCog,
   Palette, Sparkles, RotateCcw, Paintbrush, Type, Square, Layers, Layout,
   Compass, Camera, GraduationCap, School, MapPin, Copy, ExternalLink, MessageSquare, Code2, Megaphone, Heart, Calendar, Download, LayoutGrid, ArrowUpDown, GripVertical, Tag, BookOpen, Globe, CalendarCheck, Search, Link2, Phone, Video, MessageCircle,
-  Sun, Moon, EyeOff, Crop
+  Sun, Moon, EyeOff, Crop, KeyRound, Lock
 } from "lucide-react";
 import { testimonialService } from "../services/testimonialService";
 import { dataStore, Project, BlogItem, Testimonial, OutsideWorkSettings } from "../utils/dataStore";
+import { ensureAdminVaults, isProtected, isUnlocked, mergeSealed, onVaultChange } from "../utils/projectVault";
+import ProjectPasswordManager, { ProjectProtectionField } from "../components/admin/ProjectPasswordManager";
 import { aboutImagesService, AboutPhoto } from "../services/aboutImagesService";
 import { aboutBackgroundService } from "../services/aboutBackgroundService";
 import { profilePictureService, ProfilePictureData } from "../services/profilePictureService";
@@ -64,7 +66,7 @@ import {
   CATEGORY_OPTIONS,
   BUTTON_LABEL_OPTIONS,
 } from "../components/admin/CreateProjectModal";
-type ActiveTab = "projects" | "blogs" | "field-notes" | "testimonials" | "sessions" | "session-config" | "settings" | "notifications" | "customization";
+type ActiveTab = "projects" | "blogs" | "field-notes" | "testimonials" | "sessions" | "session-config" | "passwords" | "settings" | "notifications" | "customization";
 
 export interface MentorshipBooking {
   id: string;
@@ -1889,9 +1891,12 @@ export default function AdminDashboard() {
 
     setIsAuthenticated(true);
     loadData();
+    // Protected projects: load their locked content so the admin sees and edits all of it.
+    const stopVault = onVaultChange(() => setProjects(dataStore.getProjects().map(mergeSealed)));
+    ensureAdminVaults().catch((err) => console.warn("Could not load protected projects' content:", err));
 
     const handleDataUpdate = () => {
-      setProjects(dataStore.getProjects());
+      setProjects(dataStore.getProjects().map(mergeSealed));
       setBlogs(dataStore.getBlogs());
       setTestimonials(testimonialService.getTestimonials());
       setFieldNotes(fieldNotesService.getNotes());
@@ -1928,11 +1933,12 @@ export default function AdminDashboard() {
       window.removeEventListener("portfolio_field_notes_updated", handleDataUpdate);
       window.removeEventListener("external_articles_updated", handleDataUpdate);
       window.removeEventListener("storage", handleDataUpdate);
+      stopVault();
     };
   }, [navigate]);
 
   const loadData = () => {
-    setProjects(dataStore.getProjects());
+    setProjects(dataStore.getProjects().map(mergeSealed));
     setBlogs(dataStore.getBlogs());
     setTestimonials(testimonialService.getTestimonials());
     setFieldNotes(fieldNotesService.getNotes());
@@ -1986,7 +1992,18 @@ export default function AdminDashboard() {
     setShowProjectModal(true);
   };
 
-  const openEditProject = (project: Project) => {
+  const openEditProject = async (project: Project) => {
+    // A protected project's case study is in the locked vault: wait for it, or saving would lose it.
+    if (isProtected(project) && !isUnlocked(project.id)) {
+      try {
+        await ensureAdminVaults();
+      } catch {}
+      if (!isUnlocked(project.id)) {
+        showToast("Couldn't load this protected project's content. Check your connection and try again.", "error");
+        return;
+      }
+      project = mergeSealed(project);
+    }
     setCurrentProject({
       ...project,
       projectKind: project.projectKind || (project.ctaLabel?.includes("UI Design") ? "UI Design" : "Case Study"),
@@ -2050,14 +2067,19 @@ export default function AdminDashboard() {
 
     const index = projects.findIndex((p) => p.id === currentProject.id);
 
-    if (index > -1) {
-      // Lyra's setup (on/off, sections, brief) is managed on her own page: never overwrite it from here.
-      const { lyraEnabled: _on, lyraSections: _sections, lyraBrief: _brief, ...projectFields } = normalizedProject;
-      await projectService.updateProject(currentProject.id, projectFields);
-      showToast(`Project "${currentProject.title}" successfully updated`);
-    } else {
-      await projectService.createProject(normalizedProject as Project);
-      showToast(`Project "${currentProject.title}" successfully created`);
+    try {
+      if (index > -1) {
+        // Lyra's setup (on/off, sections, brief) is managed on her own page: never overwrite it from here.
+        const { lyraEnabled: _on, lyraSections: _sections, lyraBrief: _brief, ...projectFields } = normalizedProject;
+        await projectService.updateProject(currentProject.id, projectFields);
+        showToast(`Project "${currentProject.title}" successfully updated`);
+      } else {
+        await projectService.createProject(normalizedProject as Project);
+        showToast(`Project "${currentProject.title}" successfully created`);
+      }
+    } catch (err: any) {
+      showToast(err?.message || "Couldn't save the project. Please try again.", "error");
+      return;
     }
 
     setProjects(projectService.getProjectsSync());
@@ -2635,6 +2657,18 @@ export default function AdminDashboard() {
             >
               <Globe size={16} className={activeTab === "session-config" ? "text-[var(--blue)]" : ""} />
               <span>Configure Session</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab("passwords")}
+              className={`w-full text-left px-4 py-3 rounded-xl text-xs sm:text-sm font-sans font-medium flex items-center gap-3 transition-all cursor-pointer shrink-0 md:shrink ${
+                activeTab === "passwords"
+                  ? "bg-neutral-100 dark:bg-zinc-800 text-[var(--ink)] font-semibold"
+                  : "text-[var(--ink-soft)] hover:text-[var(--ink)] hover:bg-neutral-100/50 dark:hover:bg-zinc-800/40"
+              }`}
+            >
+              <KeyRound size={16} className={activeTab === "passwords" ? "text-[var(--blue)]" : ""} />
+              <span>Project Passwords</span>
             </button>
           </div>
 
@@ -4913,6 +4947,9 @@ export default function AdminDashboard() {
             </div>
           )}
 
+          {/* Project Passwords Tab */}
+          {activeTab === "passwords" && <ProjectPasswordManager projects={projects} onToast={showToast} />}
+
           {/* Notifications Tab */}
           {activeTab === "notifications" && (
             <div className="space-y-6">
@@ -5361,6 +5398,14 @@ export default function AdminDashboard() {
                         onChange={(keys) => setCurrentProject({ ...currentProject, keyContributions: keys })}
                         maxKeys={10}
                         label="Key Contributions"
+                      />
+                    </div>
+
+                    {/* Password protection: lock the case study behind a saved username + password */}
+                    <div className="pt-2">
+                      <ProjectProtectionField
+                        value={currentProject.protection}
+                        onChange={(protection) => setCurrentProject({ ...currentProject, protection })}
                       />
                     </div>
 

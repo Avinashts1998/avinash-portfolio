@@ -5,7 +5,8 @@ rules_version = '2';
 //   - Visitors: read published portfolio content only.
 //   - Visitors may create (never edit/delete) a testimonial or a community-board mark,
 //     with strict field and size checks.
-//   - Everything else (bookings, unknown collections) is admin-only.
+//   - Protected projects: visitors may fetch a project_vault document only by its exact key.
+//   - Everything else (bookings, project_credentials, unknown collections) is admin-only.
 // Keep ADMIN_EMAIL in sync with VITE_ADMIN_EMAIL / ADMIN_EMAIL in .env.
 
 service cloud.firestore {
@@ -41,6 +42,14 @@ service cloud.firestore {
       ];
     }
     match /settings/{settingId}/items/{itemId} { allow read: if true; }
+
+    // Password-protected projects: each project's case study is stored under a key derived from its
+    // username + password. Anyone may fetch one document by its exact key (that is how a visitor
+    // unlocks it), but only the admin may list the collection or write (default rule above), so the
+    // content can't be found without the login. project_credentials stays admin-only (default rule).
+    match /project_vault/{vaultId} {
+      allow get: if true;
+    }
 
     // Testimonials: public read; visitors may submit one new testimonial, never change or delete.
     match /testimonials/{id} {

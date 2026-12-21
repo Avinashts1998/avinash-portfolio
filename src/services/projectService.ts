@@ -7,13 +7,39 @@ import {
   deleteDoc, 
   onSnapshot, 
   writeBatch,
-  serverTimestamp 
+  serverTimestamp,
+  deleteField,
 } from "firebase/firestore";
 import { db, isFirebaseConfigured } from "../utils/firebase";
 import { dataStore, Project, STORAGE_KEYS, isProjectPublished } from "../utils/dataStore";
 import { deleteImageFromImageKit, uploadMediaToImageKit as uploadFileToImageKit } from "../utils/imagekit";
 import { deleteProjectDesigningFolder } from "./projectDesigningService";
 import { isMediaVideo } from "../utils/mediaUtils";
+import {
+  SEALED_FIELDS,
+  isProtected,
+  mergeSealed,
+  newSalt,
+  onVaultChange,
+  pickSealed,
+  removeVault,
+  stripSealed,
+  writeVault,
+} from "../utils/projectVault";
+
+/**
+ * Protected projects: the case-study content goes to the locked vault and is removed from the public
+ * record. Returns the record to store publicly (and in the local cache).
+ * - sealPatch: the content being saved now (only these fields change in the vault).
+ */
+async function sealForSave<T extends Project>(project: T, sealPatch: Partial<Project>): Promise<T> {
+  if (!project.protection?.salt) project = { ...project, protection: { ...project.protection!, salt: newSalt() } };
+  await writeVault(project, pickSealed(sealPatch));
+  return stripSealed(project);
+}
+
+/** Firestore merge fields that remove any content left in a protected project's public record. */
+const DELETE_SEALED = Object.fromEntries(SEALED_FIELDS.map((k) => [k, deleteField()]));
 
 export { isProjectPublished };
 
@@ -183,14 +209,17 @@ export async function createProject(params: CreateProjectParams | Project): Prom
       updatedAt: nowIso,
     };
 
+    // Protected: lock the case study away first; only the card details stay public.
+    const publicData = isProtected(projectDocData) ? await sealForSave(projectDocData, projectDocData) : projectDocData;
+
     const existingProjects = dataStore.getProjects();
-    dataStore.saveProjects(sortProjectsByLatest([projectDocData, ...existingProjects.filter(p => p.id !== slug)]));
+    dataStore.saveProjects(sortProjectsByLatest([publicData, ...existingProjects.filter(p => p.id !== slug)]));
 
     if (isFirebaseConfigured && db) {
       try {
         const projectDocRef = doc(db, COLLECTION_NAME, slug);
         await setDoc(projectDocRef, {
-          ...projectDocData,
+          ...publicData,
           createdAt: (rawProject as any).createdAt || nowIso,
           updatedAt: nowIso,
         });
@@ -464,7 +493,7 @@ export function getOrderedProjects(projects: Project[], customOrderIds?: string[
 
 // READ & CRUD HELPER FUNCTIONS
 export function getProjectsSync(): Project[] {
-  return getOrderedProjects(dataStore.getProjects());
+  return getOrderedProjects(dataStore.getProjects()).map(mergeSealed);
 }
 
 export async function getAllProjects(): Promise<Project[]> {
@@ -478,13 +507,13 @@ export async function getAllProjects(): Promise<Project[]> {
         });
         const ordered = getOrderedProjects(projects);
         dataStore.saveProjects(ordered);
-        return ordered;
+        return ordered.map(mergeSealed);
       }
     } catch (error) {
       console.warn("Firestore getAllProjects error, returning local cache:", error);
     }
   }
-  return getOrderedProjects(dataStore.getProjects());
+  return getOrderedProjects(dataStore.getProjects()).map(mergeSealed);
 }
 
 export async function getProjectById(id: string): Promise<Project | undefined> {
@@ -493,14 +522,15 @@ export async function getProjectById(id: string): Promise<Project | undefined> {
       const docRef = doc(db, COLLECTION_NAME, id);
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
-        return { id: docSnap.id, ...docSnap.data() } as Project;
+        return mergeSealed({ id: docSnap.id, ...docSnap.data() } as Project);
       }
     } catch (error) {
       console.warn(`Firestore getProjectById error for ID ${id}:`, error);
     }
   }
   const all = dataStore.getProjects();
-  return all.find((p) => p.id === id);
+  const found = all.find((p) => p.id === id);
+  return found ? mergeSealed(found) : undefined;
 }
 
 export async function updateProject(id: string, updatedFields: Partial<Project>): Promise<Project | undefined> {
@@ -509,8 +539,9 @@ export async function updateProject(id: string, updatedFields: Partial<Project>)
   if (index === -1) return undefined;
 
   const nowIso = new Date().toISOString();
-  const updatedProject = { 
-    ...existing[index], 
+  const before = existing[index];
+  let updatedProject: Project = { 
+    ...before, 
     ...updatedFields, 
     id,
     updatedAt: nowIso,
@@ -518,14 +549,30 @@ export async function updateProject(id: string, updatedFields: Partial<Project>)
   if (!updatedProject.createdAt) {
     updatedProject.createdAt = nowIso;
   }
-  existing[index] = updatedProject;
 
+  const wasProtected = isProtected(before);
+  const nowProtected = isProtected(updatedProject);
+  let publicRecord: Project = updatedProject;
+  if (nowProtected) {
+    // Only the content being saved changes in the vault. When protection is switched on, the content
+    // currently in the public record moves into the vault too. (Throws if no password is chosen.)
+    const sealPatch = wasProtected ? updatedFields : { ...before, ...updatedFields };
+    publicRecord = await sealForSave(updatedProject, sealPatch);
+    updatedProject = mergeSealed({ ...updatedProject, protection: publicRecord.protection });
+  } else if (wasProtected) {
+    // Protection switched off: the content comes back from the vault into the public record.
+    const content = await removeVault(id);
+    updatedProject = { ...updatedProject, ...content, ...pickSealed(updatedFields) };
+    publicRecord = updatedProject;
+  }
+
+  existing[index] = publicRecord;
   dataStore.saveProjects(sortProjectsByLatest(existing));
 
   if (isFirebaseConfigured && db) {
     try {
       const docRef = doc(db, COLLECTION_NAME, id);
-      await setDoc(docRef, updatedProject, { merge: true });
+      await setDoc(docRef, nowProtected ? { ...publicRecord, ...DELETE_SEALED } : publicRecord, { merge: true });
     } catch (error) {
       console.error("Firestore updateProject error:", error);
     }
@@ -536,8 +583,12 @@ export async function updateProject(id: string, updatedFields: Partial<Project>)
 
 export async function deleteProject(id: string): Promise<boolean> {
   const existing = dataStore.getProjects();
-  const targetProject = existing.find((p) => p.id === id || p.slug === id);
+  const found = existing.find((p) => p.id === id || p.slug === id);
+  const targetProject = found ? mergeSealed(found) : undefined;
   const filtered = existing.filter((p) => p.id !== id && p.slug !== id);
+  if (targetProject && isProtected(targetProject)) {
+    await removeVault(targetProject.id).catch((e) => console.warn("Could not remove the project's locked content:", e));
+  }
 
   localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(filtered));
   localStorage.setItem(STORAGE_KEYS.RAW_PROJECTS, JSON.stringify(filtered));
@@ -635,6 +686,10 @@ export async function seedDefaultProjects(): Promise<void> {
 export function subscribeToProjects(callback: (projects: Project[]) => void): () => void {
   if (isFirebaseConfigured && db) {
     const collRef = collection(db, COLLECTION_NAME);
+    // Re-deliver when a protected project is unlocked (or the admin's vault loads), with its content added.
+    let latest: Project[] | null = null;
+    const deliver = () => latest && callback(latest.map(mergeSealed));
+    const stopVault = onVaultChange(deliver);
     const unsubscribe = onSnapshot(
       collRef,
       (snapshot) => {
@@ -643,8 +698,10 @@ export function subscribeToProjects(callback: (projects: Project[]) => void): ()
           snapshot.forEach((docSnap) => {
             projects.push({ id: docSnap.id, ...docSnap.data() } as Project);
           });
-          callback(getOrderedProjects(projects));
+          latest = getOrderedProjects(projects);
+          deliver();
         } else {
+          latest = [];
           callback([]);
         }
       },
@@ -652,7 +709,10 @@ export function subscribeToProjects(callback: (projects: Project[]) => void): ()
         console.warn("Firestore project subscription error:", error);
       }
     );
-    return unsubscribe;
+    return () => {
+      stopVault();
+      unsubscribe();
+    };
   }
 
   const handleUpdate = () => {

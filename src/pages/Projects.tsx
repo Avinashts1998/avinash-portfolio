@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
+import { Lock as LockIcon } from "lucide-react";
+import { isProtected } from "../utils/projectVault";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useLocation, useNavigationType } from "react-router-dom";
 import { getPreviousPath } from "../utils/navigationHistory";
@@ -136,6 +138,7 @@ interface ProjectCardProps {
     month: string;
     isNew: boolean;
     isLive: boolean;
+    isLocked?: boolean;
     product?: string;
     buttonText?: string;
     ctaLabel?: string;
@@ -391,6 +394,9 @@ function ProjectCard({ project, idx, skipReveal = false, activeFilters }: Projec
               >
                 {project.title}
               </Link>
+              {project.isLocked && (
+                <LockIcon aria-label="Password protected" role="img" size={13} strokeWidth={2.4} className="inline-block ml-1.5 -mt-0.5 align-middle text-neutral-500 dark:text-neutral-400" />
+              )}
             </div>
             <p className="text-[13.5px] font-sans text-neutral-500 dark:text-neutral-400 font-medium tracking-tight truncate flex items-center gap-2 mt-0.5">
               <span className={`inline-flex items-center justify-center px-2.5 py-0.5 text-[11px] font-sans font-medium rounded-full shrink-0 leading-normal select-none ${getProjectKindColor(project.projectKind)}`}>
@@ -613,6 +619,7 @@ export default function Projects() {
       month: (p as any).month || (p.isNew ? "June" : "July"),
       isNew: Boolean(p.isNew === true || (p.isNew as any) === "Yes" || (p.isNew as any) === "true"),
       isLive: Boolean(p.isLive === true || (p.isLive as any) === "Yes" || (p.isLive as any) === "true"),
+      isLocked: isProtected(p),
       product: p.product,
       keyContributions: p.keyContributions,
       tileColor: p.tileColor,

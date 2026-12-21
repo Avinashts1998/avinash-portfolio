@@ -34,6 +34,8 @@ import { isMediaVideo } from "../utils/mediaUtils";
 import { getLuminance } from "../components/admin/ProjectReadingBgColorPicker";
 import { isImageAssetPreloaded, isVideoAssetPreloaded } from "../utils/firebaseAssetPreloader";
 import { SkeletonImage } from "../components/ui/Skeleton";
+import ProjectLockScreen from "../components/projects/ProjectLockScreen";
+import { ensureAdminVaults, isProtected, isUnlocked, mergeSealed, restoreUnlock } from "../utils/projectVault";
 
 function CaseStudyMediaSlice({
   src,
@@ -899,7 +901,7 @@ export default function ProjectDetail() {
   const { startReverseTransition, hasOriginForProject, isForwardHolding, isEnteringForward, isReversingOut } = useProjectTransition();
   
   // Real-time synchronized projects store
-  const [projectsList, setProjectsList] = useState(() => dataStore.getProjects());
+  const [projectsList, setProjectsList] = useState(() => dataStore.getProjects().map(mergeSealed));
 
   useEffect(() => {
     const unsub = projectService.subscribeToProjects((updated) => {
@@ -909,7 +911,7 @@ export default function ProjectDetail() {
     });
 
     const handleUpdate = () => {
-      setProjectsList(dataStore.getProjects());
+      setProjectsList(dataStore.getProjects().map(mergeSealed));
     };
     window.addEventListener("portfolio_data_update", handleUpdate);
     return () => {
@@ -929,6 +931,29 @@ export default function ProjectDetail() {
     p.title?.toLowerCase() === currentId?.toLowerCase() ||
     p.title?.toLowerCase().replace(/\s+/g, "-") === currentId?.toLowerCase()
   );
+
+  // Password-protected project: reopen it if it was unlocked earlier in this browser session (or the
+  // admin is signed in), otherwise the lock screen asks for the username and password.
+  const protectedId = dynamicProject && isProtected(dynamicProject) ? dynamicProject.id : null;
+  const [checkingUnlock, setCheckingUnlock] = useState(() => Boolean(protectedId && !isUnlocked(protectedId)));
+  useEffect(() => {
+    if (!protectedId || !dynamicProject || isUnlocked(protectedId)) {
+      setCheckingUnlock(false);
+      return;
+    }
+    let cancelled = false;
+    setCheckingUnlock(true);
+    const adminSignedIn = typeof localStorage !== "undefined" && localStorage.getItem("admin_auth") === "true";
+    (adminSignedIn ? ensureAdminVaults().catch(() => {}) : Promise.resolve())
+      .then(() => (isUnlocked(protectedId) ? true : restoreUnlock(dynamicProject)))
+      .finally(() => {
+        if (!cancelled) setCheckingUnlock(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [protectedId]);
 
   const caseStudy = CASE_STUDIES[currentId] || (dynamicProject ? {
     id: dynamicProject.id,
@@ -1656,6 +1681,17 @@ export default function ProjectDetail() {
         </button>
       </div>
     );
+  }
+
+  if (dynamicProject && protectedId && !isUnlocked(protectedId)) {
+    if (checkingUnlock) {
+      return (
+        <div id="page-project-detail-locked" className="min-h-[70vh] flex items-center justify-center" aria-busy="true">
+          <span className="w-6 h-6 rounded-full border-2 border-[var(--line)] border-t-[var(--blue)] animate-spin" />
+        </div>
+      );
+    }
+    return <ProjectLockScreen project={dynamicProject} onBack={handleBack} />;
   }
 
   const isComingSoon = Boolean(dynamicProject?.isComingSoon);

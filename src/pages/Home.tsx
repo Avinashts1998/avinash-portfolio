@@ -25,6 +25,8 @@ import { startGlobalDataAndAssetPreload, isVideoAssetPreloaded, isImageAssetPrel
 import Icons8AIIcon from "../components/icons/Icons8AIIcon";
 import MyNotesButton from "../components/common/MyNotesButton";
 import IdCard3D from "../components/home/IdCard3D";
+import { Lock as LockIcon } from "lucide-react";
+import { isProtected } from "../utils/projectVault";
 import ProjectThumbnailViewer from "../components/projects/ProjectThumbnailViewer";
 import {
   SkeletonImage,
@@ -313,6 +315,9 @@ function HomeShowcaseProjectCard({ project, index }: HomeShowcaseProjectCardProp
           <div className="flex items-center justify-center min-[900px]:justify-start gap-2.5 flex-wrap">
             <h3 className="text-xl sm:text-[24px] min-[900px]:text-[26px] 2xl:text-[28px] font-sans font-bold tracking-tight text-neutral-950 dark:text-neutral-50 leading-tight text-center min-[900px]:text-left">
               {project.title}
+              {project.isLocked && (
+                <LockIcon aria-label="Password protected" role="img" size={18} strokeWidth={2.2} className="inline-block ml-2 -mt-1 align-middle text-neutral-500 dark:text-neutral-400" />
+              )}
             </h3>
             {isComingSoon ? (
               <span className="inline-flex items-center justify-center h-[20px] sm:h-[22px] px-2.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#f59e0b] text-white select-none animate-badge-shimmer leading-none whitespace-nowrap">
@@ -577,6 +582,9 @@ function HomeGridProjectCard({ project, idx }: HomeGridProjectCardProps) {
           <div className="flex items-center justify-center gap-2.5 flex-wrap">
             <h3 className="text-xl sm:text-[24px] font-sans font-bold tracking-tight text-neutral-950 dark:text-neutral-50 leading-tight text-center">
               {project.title}
+              {project.isLocked && (
+                <LockIcon aria-label="Password protected" role="img" size={18} strokeWidth={2.2} className="inline-block ml-2 -mt-1 align-middle text-neutral-500 dark:text-neutral-400" />
+              )}
             </h3>
             {isComingSoon ? (
               <span className="inline-flex items-center justify-center h-[20px] sm:h-[22px] px-2.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#f59e0b] text-white select-none animate-badge-shimmer leading-none whitespace-nowrap">
@@ -652,6 +660,9 @@ function HomeGridProjectCard({ project, idx }: HomeGridProjectCardProps) {
             <div className="flex items-center justify-start gap-2.5 flex-wrap text-left">
               <h3 className="text-2xl sm:text-[26px] font-sans font-bold tracking-tight text-white leading-none text-left">
                 {project.title}
+                {project.isLocked && (
+                <LockIcon aria-label="Password protected" role="img" size={18} strokeWidth={2.2} className="inline-block ml-2 -mt-1 align-middle text-white/80" />
+              )}
               </h3>
               {isComingSoon ? (
                 <span className="inline-flex items-center justify-center h-[22px] px-2.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#f59e0b] text-white select-none animate-badge-shimmer shadow-none leading-none whitespace-nowrap">
@@ -1056,6 +1067,7 @@ export default function Home() {
       isNew: Boolean(p.isNew === true || (p.isNew as any) === "Yes" || (p.isNew as any) === "true"),
       isLive: Boolean(p.isLive === true || (p.isLive as any) === "Yes" || (p.isLive as any) === "true"),
       isComingSoon: Boolean(p.isComingSoon),
+      isLocked: isProtected(p),
       product: p.product,
       buttonText: p.buttonText || p.ctaLabel,
     };
