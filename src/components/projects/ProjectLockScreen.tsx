@@ -112,9 +112,9 @@ export default function ProjectLockScreen({
       >
         {/* Window bar */}
         <div className="flex items-center justify-center h-12 px-5 border-b border-black/[0.06] dark:border-white/[0.08]">
-          <span className="inline-flex items-center gap-2 text-[12px] font-sans font-medium text-[var(--ink-soft)]">
-            <span className="w-6 h-6 rounded-full bg-red-500/10 border border-red-500/40 text-red-500 flex items-center justify-center" aria-hidden="true">
-              <Lock size={12} strokeWidth={2.4} />
+          <span className="inline-flex items-center gap-1.5 text-[12px] font-sans font-medium text-[var(--ink-soft)]">
+            <span className="w-5 h-5 rounded-full bg-red-500/[0.06] border border-red-500/20 text-red-400 flex items-center justify-center" aria-hidden="true">
+              <Lock size={10} strokeWidth={2.2} />
             </span>
             Protected case study
           </span>
@@ -187,9 +187,9 @@ export default function ProjectLockScreen({
           <button
             type="button"
             onClick={onBack}
-            className="mt-6 h-11 px-6 rounded-full bg-white hover:bg-neutral-50 text-neutral-900 border border-black/10 text-[14px] font-sans font-semibold flex items-center gap-2 shadow-[0_8px_20px_-10px_rgba(15,23,42,0.30)] transition-[background-color,transform] active:scale-95 cursor-pointer"
+            className="mt-5 h-9 px-4 rounded-full bg-white hover:bg-neutral-50 text-neutral-900 border border-black/10 text-[13px] font-sans font-medium flex items-center gap-1.5 shadow-[0_8px_20px_-10px_rgba(15,23,42,0.30)] transition-[background-color,transform] active:scale-95 cursor-pointer"
           >
-            <ArrowLeft size={16} strokeWidth={2.4} /> Go back
+            <ArrowLeft size={14} strokeWidth={2.2} /> Go back
           </button>
         </div>
       </motion.section>
