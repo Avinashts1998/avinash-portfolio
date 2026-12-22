@@ -25,7 +25,7 @@ import { startGlobalDataAndAssetPreload, isVideoAssetPreloaded, isImageAssetPrel
 import Icons8AIIcon from "../components/icons/Icons8AIIcon";
 import MyNotesButton from "../components/common/MyNotesButton";
 import IdCard3D from "../components/home/IdCard3D";
-import { Lock as LockIcon } from "lucide-react";
+import ProtectedBadge from "../components/projects/ProtectedBadge";
 import { isProtected } from "../utils/projectVault";
 import ProjectThumbnailViewer from "../components/projects/ProjectThumbnailViewer";
 import {
@@ -173,9 +173,10 @@ function HomeShowcaseProjectCard({ project, index }: HomeShowcaseProjectCardProp
         } transition-all duration-300 max-[768px]:cursor-pointer min-[769px]:cursor-default`}
       >
         
-        {/* Top Right Badges (Live) */}
-        {isLive && (
+        {/* Top Right Badges (Live, Protected) */}
+        {(isLive || project.isLocked) && (
           <div className="absolute top-4 right-4 sm:top-6 sm:right-8 z-20 flex items-center gap-2 pointer-events-none">
+            {isLive && (
             <span className="inline-flex items-center gap-[5px] h-[22px] px-2.5 rounded-full bg-[#fee2e2] text-[#ff0000] text-[10px] font-bold tracking-wider uppercase select-none shadow-xs">
               <span className="relative flex h-[7px] w-[7px] aspect-square shrink-0 items-center justify-center">
                 <span className="animate-live-ping absolute inline-flex h-[180%] w-[180%] rounded-full aspect-square bg-red-500/50"></span>
@@ -184,6 +185,8 @@ function HomeShowcaseProjectCard({ project, index }: HomeShowcaseProjectCardProp
               </span>
               <span>LIVE</span>
             </span>
+            )}
+            {project.isLocked && <ProtectedBadge />}
           </div>
         )}
 
@@ -315,9 +318,6 @@ function HomeShowcaseProjectCard({ project, index }: HomeShowcaseProjectCardProp
           <div className="flex items-center justify-center min-[900px]:justify-start gap-2.5 flex-wrap">
             <h3 className="text-xl sm:text-[24px] min-[900px]:text-[26px] 2xl:text-[28px] font-sans font-bold tracking-tight text-neutral-950 dark:text-neutral-50 leading-tight text-center min-[900px]:text-left">
               {project.title}
-              {project.isLocked && (
-                <LockIcon aria-label="Password protected" role="img" size={18} strokeWidth={2.2} className="inline-block ml-2 -mt-1 align-middle text-neutral-500 dark:text-neutral-400" />
-              )}
             </h3>
             {isComingSoon ? (
               <span className="inline-flex items-center justify-center h-[20px] sm:h-[22px] px-2.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#f59e0b] text-white select-none animate-badge-shimmer leading-none whitespace-nowrap">
@@ -482,10 +482,11 @@ function HomeGridProjectCard({ project, idx }: HomeGridProjectCardProps) {
         } border-none shadow-none rounded-[20px] overflow-hidden flex flex-col min-[900px]:flex-row items-center min-[900px]:justify-center min-[900px]:h-[440px] h-auto p-4 sm:p-6 min-[900px]:p-6 transition-colors duration-300 max-[768px]:cursor-pointer min-[769px]:cursor-default`}
       >
         
-        {/* Top Right Badges (Live) - Visible by default on mobile, hover-revealed on desktop */}
-        {isLive && (
-          <div className="absolute top-4 right-4 sm:top-5 sm:right-5 min-[900px]:top-6 min-[900px]:right-6 z-30 flex items-center gap-2 pointer-events-none opacity-100 min-[900px]:opacity-0 min-[900px]:group-hover:opacity-100 transition-opacity duration-300 ease-out">
-            <span className="inline-flex items-center gap-[5px] h-[22px] px-2.5 rounded-full bg-[#fee2e2] text-[#ff0000] text-[10px] font-bold tracking-wider uppercase select-none shadow-xs">
+        {/* Top Right Badges (Live, Protected) - Visible by default on mobile, hover-revealed on desktop */}
+        {(isLive || project.isLocked) && (
+          <div className="absolute top-4 right-4 sm:top-5 sm:right-5 min-[900px]:top-6 min-[900px]:right-6 z-30 flex items-center gap-2 pointer-events-none">
+            {isLive && (
+            <span className="inline-flex items-center gap-[5px] h-[22px] px-2.5 rounded-full bg-[#fee2e2] text-[#ff0000] text-[10px] font-bold tracking-wider uppercase select-none shadow-xs opacity-100 min-[900px]:opacity-0 min-[900px]:group-hover:opacity-100 transition-opacity duration-300 ease-out">
               <span className="relative flex h-[7px] w-[7px] aspect-square shrink-0 items-center justify-center">
                 <span className="animate-live-ping absolute inline-flex h-[180%] w-[180%] rounded-full aspect-square bg-red-500/50"></span>
                 <span className="absolute inline-flex h-full w-full rounded-full aspect-square bg-red-500/30 animate-live-pulse"></span>
@@ -493,6 +494,8 @@ function HomeGridProjectCard({ project, idx }: HomeGridProjectCardProps) {
               </span>
               <span>LIVE</span>
             </span>
+            )}
+            {project.isLocked && <ProtectedBadge />}
           </div>
         )}
 
@@ -582,9 +585,6 @@ function HomeGridProjectCard({ project, idx }: HomeGridProjectCardProps) {
           <div className="flex items-center justify-center gap-2.5 flex-wrap">
             <h3 className="text-xl sm:text-[24px] font-sans font-bold tracking-tight text-neutral-950 dark:text-neutral-50 leading-tight text-center">
               {project.title}
-              {project.isLocked && (
-                <LockIcon aria-label="Password protected" role="img" size={18} strokeWidth={2.2} className="inline-block ml-2 -mt-1 align-middle text-neutral-500 dark:text-neutral-400" />
-              )}
             </h3>
             {isComingSoon ? (
               <span className="inline-flex items-center justify-center h-[20px] sm:h-[22px] px-2.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#f59e0b] text-white select-none animate-badge-shimmer leading-none whitespace-nowrap">
@@ -660,9 +660,6 @@ function HomeGridProjectCard({ project, idx }: HomeGridProjectCardProps) {
             <div className="flex items-center justify-start gap-2.5 flex-wrap text-left">
               <h3 className="text-2xl sm:text-[26px] font-sans font-bold tracking-tight text-white leading-none text-left">
                 {project.title}
-                {project.isLocked && (
-                <LockIcon aria-label="Password protected" role="img" size={18} strokeWidth={2.2} className="inline-block ml-2 -mt-1 align-middle text-white/80" />
-              )}
               </h3>
               {isComingSoon ? (
                 <span className="inline-flex items-center justify-center h-[22px] px-2.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#f59e0b] text-white select-none animate-badge-shimmer shadow-none leading-none whitespace-nowrap">

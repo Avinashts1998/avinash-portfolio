@@ -498,12 +498,10 @@ function SoundWave({ side, level }: { side: "left" | "right"; level: MotionValue
 const GLASS =
   "bg-white/70 dark:bg-[#1c1c20]/65 backdrop-blur-2xl backdrop-saturate-150 border border-white/60 dark:border-white/[0.12]";
 
-// The chip appears as the Lyra icon and expands with its label straight away (no waiting).
-// The 3D orb arrives on its own first; once it has settled, the chip slowly opens out with its label.
-const CHIP_EXPAND_DELAY_MS = 650;
-// The chip waits for the page to finish arriving: the welcome splash lifting away (about 0.75 s)
-// and the project page's own entrance (title, text and first images, about 0.9 s).
-const PAGE_SETTLE_MS = 700;
+// The orb arrives on its own first, then the chip opens out with its label right behind it.
+const CHIP_EXPAND_DELAY_MS = 200;
+// A short beat after the page arrives, so the chip shows up almost at once without fighting the entrance.
+const PAGE_SETTLE_MS = 50;
 
 // ---------- Main component ----------
 
@@ -640,7 +638,7 @@ export default function LyraAssistant({
     if (!visible) setReturningFromPanel(false);
   }, [visible]);
 
-  // Hold the chip back until the splash has gone and the page's entrance animations have finished.
+  // Hold the chip back briefly once the page has loaded and is on screen.
   useEffect(() => {
     if (pageSettled || !isLoaded || !visible) return;
     const t = window.setTimeout(() => setPageSettled(true), PAGE_SETTLE_MS);
