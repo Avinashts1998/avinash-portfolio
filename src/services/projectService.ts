@@ -15,6 +15,7 @@ import { dataStore, Project, STORAGE_KEYS, isProjectPublished } from "../utils/d
 import { deleteImageFromImageKit, uploadMediaToImageKit as uploadFileToImageKit } from "../utils/imagekit";
 import { deleteProjectDesigningFolder } from "./projectDesigningService";
 import { isMediaVideo } from "../utils/mediaUtils";
+import { isPrototypeEntry } from "../utils/prototypeEmbed";
 import {
   SEALED_FIELDS,
   isProtected,
@@ -168,6 +169,8 @@ export interface CreateProjectParams {
   thumbnailFiles?: File[];
   thumbnailType?: "single" | "video" | "carousel";
   galleryFiles?: File[];
+  /** Interactive prototypes ("prototype:https://…"), placed after the uploaded media. */
+  prototypes?: string[];
   thumbnailFromOutside?: boolean;
   theme?: "light" | "dark";
   tileColor?: string;
@@ -246,6 +249,7 @@ export async function createProject(params: CreateProjectParams | Project): Prom
     thumbnailFiles = [],
     thumbnailType,
     galleryFiles = [],
+    prototypes = [],
   } = params || {};
 
   // a. Validate required fields
@@ -341,8 +345,8 @@ export async function createProject(params: CreateProjectParams | Project): Prom
     thumbnailType: determinedThumbnailType,
     heroSectionImg: thumbArray,
     thumbnailFromOutside: Boolean(params.thumbnailFromOutside),
-    images: imageUrls.galleryImages,
-    projectImages: imageUrls.galleryImages,
+    images: [...imageUrls.galleryImages, ...prototypes],
+    projectImages: [...imageUrls.galleryImages, ...prototypes],
     createdAt: nowIso,
     updatedAt: nowIso,
     month: "July",
@@ -645,7 +649,7 @@ export async function deleteProject(id: string): Promise<boolean> {
     }
 
     for (const imgUrl of imageUrlsToClean) {
-      if (imgUrl) {
+      if (imgUrl && !isPrototypeEntry(imgUrl)) {
         deleteImageFromImageKit(imgUrl).catch(() => {});
       }
     }

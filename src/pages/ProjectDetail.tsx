@@ -35,6 +35,8 @@ import { getLuminance } from "../components/admin/ProjectReadingBgColorPicker";
 import { isImageAssetPreloaded, isVideoAssetPreloaded } from "../utils/firebaseAssetPreloader";
 import { SkeletonImage } from "../components/ui/Skeleton";
 import ProjectLockScreen from "../components/projects/ProjectLockScreen";
+import PrototypeFrame from "../components/projects/PrototypeFrame";
+import { firstVisualMedia, isPrototypeEntry } from "../utils/prototypeEmbed";
 import { ensureAdminVaults, isProtected, isUnlocked, mergeSealed, restoreUnlock } from "../utils/projectVault";
 
 function CaseStudyMediaSlice({
@@ -1431,9 +1433,7 @@ export default function ProjectDetail() {
           ? p.thumbnail
           : Array.isArray(p.heroSectionImg) && p.heroSectionImg.length > 0
           ? p.heroSectionImg[0]
-          : Array.isArray(p.images) && p.images.length > 0
-          ? p.images[0]
-          : "";
+          : firstVisualMedia(p.images);
 
         items.push({
           id: p.id,
@@ -1495,7 +1495,7 @@ export default function ProjectDetail() {
       if (Array.isArray(p?.thumbnail) && p.thumbnail.length > 0 && p.thumbnail[0]) return p.thumbnail[0];
       if (typeof p?.thumbnail === "string" && p.thumbnail) return p.thumbnail;
       if (Array.isArray(p?.heroSectionImg) && p.heroSectionImg.length > 0 && p.heroSectionImg[0]) return p.heroSectionImg[0];
-      if (Array.isArray(p?.images) && p.images.length > 0 && p.images[0]) return p.images[0];
+      if (firstVisualMedia(p?.images)) return firstVisualMedia(p.images);
       if (cs?.thumbnail) return cs.thumbnail;
       return "";
     };
@@ -1708,7 +1708,8 @@ export default function ProjectDetail() {
       : "";
 
     // Strictly display only dedicated project design pages (never display thumbnail photos on the project detail page)
-    const comingSoonDesignImages = projectImages;
+    // (prototypes stay hidden too until the project is released)
+    const comingSoonDesignImages = projectImages.filter((entry) => !isPrototypeEntry(entry));
 
     const comingSoonTitle = dynamicProject?.title || caseStudy.title;
     const comingSoonDesc = dynamicProject?.description || "";
@@ -2156,6 +2157,14 @@ export default function ProjectDetail() {
       {projectImages && projectImages.length > 0 ? (
         <section id="project-case-study-content" className="-mt-1 flex flex-col items-center justify-center w-full space-y-4 md:space-y-6">
           {projectImages.map((imgUrl, index) => {
+            if (isPrototypeEntry(imgUrl)) {
+              const thumbs = dynamicProject?.thumbnail;
+              return (
+                <div key={imgUrl} className="w-full">
+                  <PrototypeFrame entry={imgUrl} title={caseStudy.title} cover={Array.isArray(thumbs) ? thumbs[0] : thumbs} />
+                </div>
+              );
+            }
             const isVideo = isMediaVideo(imgUrl) || (dynamicProject?.thumbnailType === "video" && (Array.isArray(dynamicProject.thumbnail) ? dynamicProject.thumbnail.includes(imgUrl) : dynamicProject.thumbnail === imgUrl));
             return (
               <motion.div

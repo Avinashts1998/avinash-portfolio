@@ -5,6 +5,8 @@ import { X, Upload, Loader2, Image as ImageIcon, AlertCircle, ArrowLeft, ArrowRi
 import { createProject, slugify } from "../../services/projectService";
 import { getLenis } from "../../hooks/useLenis";
 import { isSupportedMediaFile, isVideoFile, isMediaVideo } from "../../utils/mediaUtils";
+import { prototypeHost } from "../../utils/prototypeEmbed";
+import PrototypeInput from "./PrototypeInput";
 import KeyContributionsInput from "./KeyContributionsInput";
 import CustomDropdown from "../ui/CustomDropdown";
 import ProjectThumbnailViewer from "../projects/ProjectThumbnailViewer";
@@ -128,6 +130,7 @@ export default function CreateProjectModal({ isOpen, onClose, onSuccess }: Creat
 
   const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
   const [galleryPreviews, setGalleryPreviews] = useState<string[]>([]);
+  const [prototypes, setPrototypes] = useState<string[]>([]);
 
   // UI state
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -629,6 +632,7 @@ export default function CreateProjectModal({ isOpen, onClose, onSuccess }: Creat
         thumbnailFiles: thumbFilesToSubmit,
         thumbnailType: determinedThumbType,
         galleryFiles: finalGalleryFiles,
+        prototypes,
         thumbnailFromOutside: isThumbnailFromOutside,
         theme: projectTheme,
         tileColor: tileColor || undefined,
@@ -659,6 +663,7 @@ export default function CreateProjectModal({ isOpen, onClose, onSuccess }: Creat
       setThumbnailMode("single");
       setGalleryFiles([]);
       setGalleryPreviews([]);
+      setPrototypes([]);
       setStep(1);
 
       onSuccess(createdProject);
@@ -1045,6 +1050,30 @@ export default function CreateProjectModal({ isOpen, onClose, onSuccess }: Creat
                         </div>
                         <span>Add Another Image or Video</span>
                       </button>
+
+                      <div className="mt-4 space-y-2">
+                        <PrototypeInput
+                          onAdd={(entry) => {
+                            if (prototypes.includes(entry)) return "That prototype is already added.";
+                            setPrototypes((prev) => [...prev, entry]);
+                          }}
+                        />
+                        {prototypes.map((entry, i) => (
+                          <div key={entry} className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--card)] text-xs font-sans text-[var(--ink)]">
+                            <span className="truncate">
+                              {prototypeHost(entry)} prototype <span className="text-[var(--ink-soft)]">shown after the images. You can move it later in the project editor.</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setPrototypes((prev) => prev.filter((_, n) => n !== i))}
+                              aria-label={`Remove ${prototypeHost(entry)} prototype`}
+                              className="w-7 h-7 rounded-lg flex items-center justify-center text-red-500 hover:bg-red-500/10 cursor-pointer shrink-0"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>

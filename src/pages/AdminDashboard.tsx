@@ -6,7 +6,7 @@ import {
   RefreshCw, ArrowRight, ArrowLeft, Settings, Bell, BellOff, Check, ShieldAlert, Mail, Info, Clock, CheckCheck, User, UserCog,
   Palette, Sparkles, RotateCcw, Paintbrush, Type, Square, Layers, Layout,
   Compass, Camera, GraduationCap, School, MapPin, Copy, ExternalLink, MessageSquare, Code2, Megaphone, Heart, Calendar, Download, LayoutGrid, ArrowUpDown, GripVertical, Tag, BookOpen, Globe, CalendarCheck, Search, Link2, Phone, Video, MessageCircle,
-  Sun, Moon, EyeOff, Crop, KeyRound, Lock
+  Sun, Moon, EyeOff, Crop, KeyRound, Lock, MousePointerClick
 } from "lucide-react";
 import { testimonialService } from "../services/testimonialService";
 import { dataStore, Project, BlogItem, Testimonial, OutsideWorkSettings } from "../utils/dataStore";
@@ -37,6 +37,8 @@ import CreateProjectModal from "../components/admin/CreateProjectModal";
 import KeyContributionsInput from "../components/admin/KeyContributionsInput";
 import { LYRA_NOTE_FIELDS } from "../utils/lyraNotes";
 import { isMediaVideo } from "../utils/mediaUtils";
+import { isPrototypeEntry, prototypeHost, prototypePageUrl } from "../utils/prototypeEmbed";
+import PrototypeInput from "../components/admin/PrototypeInput";
 import MediaThumbnailManager, { ThumbnailMediaItem } from "../components/admin/MediaThumbnailManager";
 import ProjectTileColorPicker from "../components/admin/ProjectTileColorPicker";
 import ProjectReadingBgColorPicker from "../components/admin/ProjectReadingBgColorPicker";
@@ -1729,6 +1731,16 @@ export default function AdminDashboard() {
     showToast("Image URL added to gallery");
   };
 
+  const handleAddPrototype = (entry: string): string | void => {
+    if (currentProject?.images?.includes(entry)) return "That prototype is already in this project.";
+    setCurrentProject((prev) => ({
+      ...prev,
+      images: [...(prev?.images || []), entry],
+      projectImages: [...(prev?.projectImages || []), entry],
+    }));
+    showToast("Prototype added. Use the arrows to place it, then save the project.");
+  };
+
   const moveGalleryImage = (index: number, direction: 'prev' | 'next') => {
     if (!currentProject || !currentProject.images) return;
     const targetIndex = direction === 'prev' ? index - 1 : index + 1;
@@ -1780,7 +1792,7 @@ export default function AdminDashboard() {
       : (currentProject.thumbnail ? [currentProject.thumbnail] : []);
 
     (currentProject.images || []).forEach((url, idx) => {
-      if (url && !currentThumbs.includes(url)) {
+      if (url && !isPrototypeEntry(url) && !currentThumbs.includes(url)) {
         mediaList.push({
           url,
           isVideo: isMediaVideo(url),
@@ -5937,18 +5949,27 @@ export default function AdminDashboard() {
                         </button>
                       </div>
 
+                      <PrototypeInput onAdd={handleAddPrototype} />
+
                       {/* Grid of gallery previews with Replace & Delete buttons */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 max-h-72 overflow-y-auto pr-1">
                         {currentProject.images && currentProject.images.length > 0 ? (
                           currentProject.images.map((imgUrl, idx) => {
                             const isCurrentThumbnail = currentProject.thumbnail?.[0] === imgUrl;
                             const totalCount = currentProject.images?.length || 0;
-                            const isVideo = isMediaVideo(imgUrl);
+                            const isPrototype = isPrototypeEntry(imgUrl);
+                            const isVideo = !isPrototype && isMediaVideo(imgUrl);
+                            const itemLabel = isPrototype ? `Prototype ${idx + 1}` : isVideo ? `Video ${idx + 1}` : `Image ${idx + 1}`;
                             return (
                               <div key={idx} className="rounded-xl bg-[var(--bg)] border border-[var(--line)] overflow-hidden shadow-xs flex flex-col group">
                                 {/* Image/Video Preview Container */}
                                 <div className="relative aspect-video w-full bg-[var(--card)] overflow-hidden flex items-center justify-center">
-                                  {isVideo ? (
+                                  {isPrototype ? (
+                                    <div className="flex flex-col items-center gap-1.5 pt-4 text-[var(--ink)]">
+                                      <MousePointerClick size={22} className="text-[var(--blue)]" />
+                                      <span className="text-xs font-sans font-semibold">{prototypeHost(imgUrl)}</span>
+                                    </div>
+                                  ) : isVideo ? (
                                     <video src={imgUrl} autoPlay loop muted playsInline className="w-full h-full object-cover" />
                                   ) : (
                                     <img src={getOptimizedImageUrl(imgUrl, 400)} alt={`Gallery item ${idx + 1}`} className="w-full h-full object-cover" />
@@ -5957,7 +5978,7 @@ export default function AdminDashboard() {
                                   {/* Top Left: Position Tag & Thumbnail badge */}
                                   <div className="absolute top-2 left-2 flex items-center gap-1.5 z-10">
                                     <span className="px-2 py-0.5 rounded bg-black/80 text-white text-[10px] font-mono font-bold uppercase shadow-xs backdrop-blur-xs">
-                                      {isVideo ? `Video ${idx + 1}` : `Image ${idx + 1}`}
+                                      {itemLabel}
                                     </span>
                                     {isCurrentThumbnail && (
                                       <span className="px-2 py-0.5 rounded bg-[var(--blue)] text-white text-[9px] font-mono uppercase font-bold tracking-wider shadow-xs">
@@ -5969,6 +5990,16 @@ export default function AdminDashboard() {
                                   {/* Hover overlay with Replace, Delete, and Set as Thumbnail */}
                                   <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-3 z-20">
                                     <div className="flex items-center gap-2">
+                                      {isPrototype ? (
+                                        <a
+                                          href={prototypePageUrl(imgUrl)}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="px-2.5 py-1.5 rounded-lg bg-white text-black text-[11px] font-sans font-bold hover:bg-neutral-100 transition-colors cursor-pointer shadow-sm"
+                                        >
+                                          Open
+                                        </a>
+                                      ) : (
                                       <button
                                         type="button"
                                         onClick={() => triggerReplaceImage('gallery', idx)}
@@ -5978,6 +6009,7 @@ export default function AdminDashboard() {
                                         <RefreshCw size={12} />
                                         <span>Replace</span>
                                       </button>
+                                      )}
                                       <button
                                         type="button"
                                         onClick={() => handleDeleteImage('gallery', idx)}
@@ -5989,6 +6021,7 @@ export default function AdminDashboard() {
                                       </button>
                                     </div>
 
+                                    {!isPrototype && (
                                     <div className="flex items-center gap-1.5 flex-wrap justify-center">
                                       {!isCurrentThumbnail ? (
                                         <button
@@ -6033,6 +6066,7 @@ export default function AdminDashboard() {
                                         </button>
                                       )}
                                     </div>
+                                    )}
                                   </div>
                                 </div>
 
@@ -6040,7 +6074,7 @@ export default function AdminDashboard() {
                                 <div className="px-3 py-2 bg-[var(--card)] border-t border-[var(--line)] flex items-center justify-between gap-2 shrink-0">
                                   <div className="flex items-center gap-1.5 min-w-0">
                                     <span className="font-mono text-xs font-bold text-[var(--ink)]">
-                                      {isVideo ? `Video ${idx + 1}` : `Image ${idx + 1}`}
+                                      {itemLabel}
                                     </span>
                                     <span className="text-[10px] text-[var(--ink-soft)] font-sans truncate">
                                       of {totalCount}

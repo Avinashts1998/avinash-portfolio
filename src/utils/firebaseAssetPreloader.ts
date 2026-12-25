@@ -18,6 +18,7 @@ import {
   getVideoPosterUrl,
 } from "./imagekit";
 import { isMediaVideo } from "./mediaUtils";
+import { isPrototypeEntry } from "./prototypeEmbed";
 import { getOrderedProjects, isProjectPublished } from "../services/projectService";
 import { isPlaceholderNote } from "../services/fieldNotesService";
 
@@ -588,7 +589,7 @@ async function preloadStage2ProjectsAndDetails(): Promise<void> {
   const addDetailMedia = (rawUrl: string) => {
     if (!rawUrl || typeof rawUrl !== "string") return;
     const clean = rawUrl.trim();
-    if (!clean || clean.startsWith("data:")) return;
+    if (!clean || clean.startsWith("data:") || isPrototypeEntry(clean)) return;
 
     if (isMediaVideo(clean)) {
       const poster1200 = getVideoPosterUrl(clean, 1200);

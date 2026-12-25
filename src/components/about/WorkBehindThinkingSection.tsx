@@ -1,3 +1,4 @@
+import { firstVisualMedia } from "../../utils/prototypeEmbed";
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
@@ -58,7 +59,7 @@ export const WorkBehindThinkingSection: React.FC = () => {
       if (cards.length >= 3) break;
       const rawImg =
         (Array.isArray(p.thumbnail) && p.thumbnail[0]) ||
-        (Array.isArray(p.images) && p.images[0]) ||
+        firstVisualMedia(p.images) ||
         (Array.isArray(p.heroSectionImg) && p.heroSectionImg[0]) ||
         (typeof p.thumbnail === "string" ? p.thumbnail : "");
 
