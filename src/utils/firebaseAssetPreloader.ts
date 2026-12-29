@@ -1,7 +1,7 @@
 import { collection, getDocs, doc, getDoc } from "firebase/firestore";
 import { db, isFirebaseConfigured } from "./firebase";
 import { dataStore, STORAGE_KEYS, isPlaceholderBlog } from "./dataStore";
-import { getHeroImagesSync } from "../services/heroImageService";
+import { getHeroImagesSync, getHeroSlides, HERO_IMAGE_WIDTH } from "../services/heroImageService";
 import { profilePictureService, DEFAULT_PROFILE_PICTURE } from "../services/profilePictureService";
 import { DEFAULT_ALMA_MATERS } from "../services/almaMaterService";
 import { DEFAULT_ABOUT_MORE_ITEMS } from "../services/bitMoreAboutMeService";
@@ -480,10 +480,11 @@ async function preloadStage1Home(): Promise<void> {
       "/assets/title-logo/LOGO004.png",
     ].forEach((u) => homeImages.add(u));
 
-    extractAllImageUrlsFromObject(hero_section, homeImages);
     extractAllImageUrlsFromObject(social_icon_feeder, homeImages);
     extractAllImageUrlsFromObject(utils_icons, homeImages);
-    extractAllImageUrlsFromObject(getHeroImagesSync(), homeImages);
+    // First image of the hero carousel (the rest load as they come up)
+    const heroUrl = getHeroSlides(getHeroImagesSync())[0]?.url || hero_section.img_one;
+    addExactImageVariants(homeImages, heroUrl, [HERO_IMAGE_WIDTH]);
 
     const profilePic = profilePictureService.getProfilePicture() || DEFAULT_PROFILE_PICTURE;
     addExactImageVariants(homeImages, profilePic?.imageUrl, [120, 400], true);

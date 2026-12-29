@@ -46,6 +46,7 @@ import ImageCropModal from "../components/admin/ImageCropModal";
 import ThumbnailCropModal from "../components/admin/ThumbnailCropModal";
 import CapturedMomentsAdminPanel from "../components/admin/CapturedMomentsAdminPanel";
 import ImageKitStatusPanel from "../components/admin/ImageKitStatusPanel";
+import HeroImagesPanel from "../components/admin/HeroImagesPanel";
 import { resumeService, ResumeDocument, DEFAULT_RESUME } from "../services/resumeService";
 import { AdminResumeModal } from "../components/admin/AdminResumeModal";
 import TestimonialFormPreviewModal from "../components/admin/TestimonialFormPreviewModal";
@@ -4327,6 +4328,8 @@ export default function AdminDashboard() {
                   </div>
                 </div>
               </div>
+
+              <HeroImagesPanel showToast={showToast} />
 
               {/* Resume Section - ImageKit 'resume' collection & Primary Selector */}
               <div

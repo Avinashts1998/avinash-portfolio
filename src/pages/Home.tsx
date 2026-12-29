@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, Sparkles, ArrowUpRight, Layers, ShieldNetwork as Network, Compass, Envelope as Mail, Link as Linkedin, Download, CloudUpload, Upload, Image as ImageIcon, Mobile as Smartphone, Monitor, Calendar } from "reicon-react";
+import { ArrowRight, Sparkles, ArrowUpRight, Layers, ShieldNetwork as Compass, Envelope as Mail, Link as Linkedin, Download, CloudUpload, Upload, Image as ImageIcon, Mobile as Smartphone, Monitor, } from "reicon-react";
 import { motion, useScroll } from "motion/react";
 import ScrollReveal from "../components/layout/ScrollReveal";
 import Card from "../components/ui/Card";
@@ -14,7 +14,9 @@ import { useProjectTransition } from "../context/ProjectTransitionContext";
 import { dataStore } from "../utils/dataStore";
 import { getOptimizedImageUrl, getOptimizedVideoUrl, getVideoPosterUrl, buildImageKitUrl } from "../utils/imagekit";
 import { isMediaVideo } from "../utils/mediaUtils";
-import { hero_section } from "../feeders/feeder";
+import HeroCarousel from "../components/home/HeroCarousel";
+
+import { getHeroImagesSync, subscribeToHeroImages } from "../services/heroImageService";
 import { projectService, sortProjectsByLatest, getHomeFeaturedProjects, isProjectPublished } from "../services/projectService";
 import ComingSoonFrame from "../components/common/ComingSoonFrame";
 import WhatIBringScrollTrigger from "../components/home/WhatIBringScrollTrigger";
@@ -31,7 +33,6 @@ import ProjectThumbnailViewer from "../components/projects/ProjectThumbnailViewe
 import {
   SkeletonImage,
   HomeShowcaseSkeleton,
-  HomeGridCardSkeleton,
   TestimonialCardSkeleton,
   usePreloadStageDone,
 } from "../components/ui/Skeleton";
@@ -149,7 +150,7 @@ function HomeShowcaseProjectCard({ project, index }: HomeShowcaseProjectCardProp
   const isCardExpanding = activeCardId === project.id;
 
   return (
-    <ScrollReveal delay={0.1 * (index + 1)}>
+    <ScrollReveal delay={0.1}>
       {/* Single Panel Container with consistent #ebebeb grey background or custom project tileColor - full-card click on mobile only, button-only click on desktop */}
       <div 
         ref={cardRef}
@@ -384,341 +385,7 @@ function HomeShowcaseProjectCard({ project, index }: HomeShowcaseProjectCardProp
   );
 }
 
-interface HomeGridProjectCardProps {
-  key?: any;
-  project: any;
-  idx: number;
-}
-
-function HomeGridProjectCard({ project, idx }: HomeGridProjectCardProps) {
-  const { startCardTransition, activeCardId } = useProjectTransition();
-  const isThumbVideo = isMediaVideo(project.thumbnail);
-  const [useRawMediaFallback, setUseRawMediaFallback] = useState(false);
-  const optimizedThumbnail = isThumbVideo
-    ? (useRawMediaFallback ? project.thumbnail : getOptimizedVideoUrl(project.thumbnail, 800))
-    : (useRawMediaFallback ? project.thumbnail : getOptimizedImageUrl(project.thumbnail, 800));
-  const videoPoster = isThumbVideo ? getVideoPosterUrl(project.thumbnail, 800) : "";
-
-  const [isImgLoaded, setIsImgLoaded] = useState(() =>
-    isThumbVideo
-      ? Boolean(videoPoster) || isVideoAssetPreloaded(optimizedThumbnail)
-      : isImageAssetPreloaded(optimizedThumbnail)
-  );
-  const [isImgError, setIsImgError] = useState(false);
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const imgRef = useRef<HTMLImageElement | null>(null);
-
-  useEffect(() => {
-    setIsImgError(false);
-    setUseRawMediaFallback(false);
-    if (isThumbVideo) {
-      setIsImgLoaded(
-        Boolean(videoPoster) ||
-          isVideoAssetPreloaded(optimizedThumbnail) ||
-          Boolean(videoRef.current && videoRef.current.readyState >= 1)
-      );
-    } else {
-      setIsImgLoaded(
-        Boolean(imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0)
-      );
-    }
-  }, [project.thumbnail]);
-
-  useEffect(() => {
-    if (isThumbVideo && videoRef.current && videoRef.current.readyState >= 1) {
-      setIsImgLoaded(true);
-    } else if (!isThumbVideo && imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
-      setIsImgLoaded(true);
-    }
-  }, [isThumbVideo, optimizedThumbnail]);
-
-  const handleOnLoad = () => {
-    setIsImgLoaded(true);
-    getLenis()?.resize();
-  };
-
-  const handleNavigate = () => {
-    const lenis = getLenis();
-    const currentY = lenis ? lenis.scroll : window.scrollY;
-    try {
-      sessionStorage.setItem("home_featured_scroll", String(currentY));
-    } catch {}
-    startCardTransition({
-      cardElement: cardRef.current,
-      project: {
-        id: project.id,
-        title: project.title,
-        subtitle: project.subtitle,
-        description: project.description,
-        thumbnail: project.thumbnail,
-        readingBgColor: project.readingBgColor,
-        theme: project.theme,
-      },
-      to: project.link,
-      state: { from: "/#selected-works", fromSection: "selected-works" },
-    });
-  };
-
-  const showMediaImmediately = isImgLoaded || (isThumbVideo && Boolean(videoPoster));
-  const isLive = Boolean(project.isLive === true || (project.isLive as any) === "Yes" || (project.isLive as any) === "true");
-  const isNew = Boolean(project.isNew === true || (project.isNew as any) === "Yes" || (project.isNew as any) === "true");
-  const isComingSoon = Boolean(project.isComingSoon);
-  const isCardExpanding = activeCardId === project.id;
-
-  return (
-    <ScrollReveal delay={0.1 * (idx + 1)}>
-      <div 
-        ref={cardRef}
-        data-project-card-id={project.id}
-        onClick={() => {
-          if (typeof window !== "undefined" && window.innerWidth <= 768) {
-            handleNavigate();
-          }
-        }}
-        style={project.tileColor ? { backgroundColor: project.tileColor } : undefined}
-        className={`group isolate relative w-full ${
-          project.tileColor ? "" : "bg-[#ebebeb] dark:bg-[#18181b]"
-        } border-none shadow-none rounded-[20px] overflow-hidden flex flex-col min-[900px]:flex-row items-center min-[900px]:justify-center min-[900px]:h-[440px] h-auto p-4 sm:p-6 min-[900px]:p-6 transition-colors duration-300 max-[768px]:cursor-pointer min-[769px]:cursor-default`}
-      >
-        
-        {/* Top Right Badges (Live, Protected) - Visible by default on mobile, hover-revealed on desktop */}
-        {(isLive || project.isLocked) && (
-          <div className="absolute top-4 right-4 sm:top-5 sm:right-5 min-[900px]:top-6 min-[900px]:right-6 z-30 flex items-center gap-2 pointer-events-none">
-            {isLive && (
-            <span className="inline-flex items-center gap-[5px] h-[22px] px-2.5 rounded-full bg-[#fee2e2] text-[#ff0000] text-[10px] font-bold tracking-wider uppercase select-none shadow-xs opacity-100 min-[900px]:opacity-0 min-[900px]:group-hover:opacity-100 transition-opacity duration-300 ease-out">
-              <span className="relative flex h-[7px] w-[7px] aspect-square shrink-0 items-center justify-center">
-                <span className="animate-live-ping absolute inline-flex h-[180%] w-[180%] rounded-full aspect-square bg-red-500/50"></span>
-                <span className="absolute inline-flex h-full w-full rounded-full aspect-square bg-red-500/30 animate-live-pulse"></span>
-                <span className="relative inline-flex rounded-full aspect-square h-[7px] w-[7px] bg-[#ff0000]"></span>
-              </span>
-              <span>LIVE</span>
-            </span>
-            )}
-            {project.isLocked && <ProtectedBadge />}
-          </div>
-        )}
-
-        {/* Mockup Image - Sized for mobile stack, centered for desktop card */}
-        <div className="relative w-full h-[225px] sm:h-[300px] min-[900px]:h-full shrink-0 flex items-center justify-center overflow-hidden p-1 min-[900px]:p-2 transition-[filter] duration-300 ease-out [@media(hover:hover)_and_(min-width:1024px)]:group-hover:blur-[6px]">
-          {((project.thumbnails && project.thumbnails.length > 0) || optimizedThumbnail) && !isImgError ? (
-            <>
-              {project.thumbnails && project.thumbnails.length > 1 ? (
-                <ProjectThumbnailViewer
-                  thumbnails={project.thumbnails}
-                  alt={`${project.title} Mockup`}
-                  optimizeWidth={800}
-                  showThumbnailsRow={false}
-                  className="w-full h-full rounded-[16px] flex items-center justify-center"
-                  imageClassName="w-full h-full object-contain scale-[1.06] sm:scale-[1.08] min-[900px]:scale-[1.08] select-none pointer-events-none rounded-[16px]"
-                  onLoaded={handleOnLoad}
-                />
-              ) : isThumbVideo ? (
-                <video
-                  ref={videoRef}
-                  src={optimizedThumbnail}
-                  poster={videoPoster || undefined}
-                  preload="auto"
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  onLoadedMetadata={handleOnLoad}
-                  onLoadedData={handleOnLoad}
-                  onCanPlay={handleOnLoad}
-                  className={`w-full h-full object-cover scale-[1.04] select-none pointer-events-none rounded-[16px] transition-[transform,opacity] duration-[1000ms] ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.06] ${
-                    showMediaImmediately
-                      ? "opacity-100 scale-[1.04] translate-y-0"
-                      : "opacity-0 scale-[0.98] translate-y-3"
-                  }`}
-                  onError={() => {
-                    if (!useRawMediaFallback && optimizedThumbnail !== project.thumbnail) {
-                      setUseRawMediaFallback(true);
-                    } else {
-                      setIsImgError(true);
-                    }
-                  }}
-                />
-              ) : (
-                <img
-                   ref={imgRef}
-                   src={optimizedThumbnail}
-                   alt={`${project.title} Mockup`}
-                   referrerPolicy="no-referrer"
-                   loading="eager"
-                   width={project.product === "desktop_software" ? 800 : 600}
-                   height={project.product === "desktop_software" ? 500 : 800}
-                   style={{ aspectRatio: project.product === "desktop_software" ? "16/10" : "3/4" }}
-                   onLoad={handleOnLoad}
-                   className={`w-full h-full object-contain scale-[1.06] sm:scale-[1.08] min-[900px]:scale-[1.08] pointer-events-none select-none transition-[transform,opacity] duration-[1000ms] ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.1] ${
-                     isImgLoaded
-                       ? "opacity-100 translate-y-0"
-                       : "opacity-0 translate-y-3"
-                   }`}
-                   onError={() => {
-                     if (!useRawMediaFallback && optimizedThumbnail !== project.thumbnail) {
-                       setUseRawMediaFallback(true);
-                     } else {
-                       setIsImgError(true);
-                     }
-                   }}
-                />
-              )}
-              {!showMediaImmediately && (
-                <div className="absolute inset-0 skeleton-box rounded-[12px] z-10 pointer-events-none" />
-              )}
-            </>
-          ) : (
-            <div className="w-full h-full p-2">
-              <ComingSoonFrame
-                title={`${project.title}`}
-                subtitle="Image Coming Soon"
-                aspectRatio="aspect-full h-full"
-                className="w-full h-full rounded-[16px]"
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Mobile View Details Block (Identical to other showcase cards on home screen, hidden on desktop) */}
-        <div className="w-full flex min-[900px]:hidden flex-col justify-center items-center text-center py-1">
-          <div className="flex items-center justify-center gap-2.5 flex-wrap">
-            <h3 className="text-xl sm:text-[24px] font-sans font-bold tracking-tight text-neutral-950 dark:text-neutral-50 leading-tight text-center">
-              {project.title}
-            </h3>
-            {isComingSoon ? (
-              <span className="inline-flex items-center justify-center h-[20px] sm:h-[22px] px-2.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#f59e0b] text-white select-none animate-badge-shimmer leading-none whitespace-nowrap">
-                Coming Soon
-              </span>
-            ) : isNew && (
-              <span className="inline-flex items-center justify-center h-[20px] sm:h-[22px] px-2 sm:px-2.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#10b981] text-white select-none animate-badge-shimmer leading-none">
-                New
-              </span>
-            )}
-          </div>
-
-          <p className="mt-2 text-xs sm:text-sm text-[var(--ink-soft)] font-normal leading-relaxed max-w-[420px] text-center line-clamp-2">
-            {project.description}
-          </p>
-
-          <div className="mt-4 sm:mt-5 flex items-center justify-center">
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleNavigate();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  handleNavigate();
-                }
-              }}
-              className="group/btn relative overflow-hidden inline-flex items-center pl-4 pr-5 py-2 sm:pl-4.5 sm:pr-5.5 sm:py-2.5 rounded-full bg-[var(--blue)] hover:bg-[var(--blue-hover)] text-white font-sans text-[13px] sm:text-[14px] font-semibold tracking-wide select-none shadow-[0_1px_3px_rgba(0,0,0,0.05)] border-none outline-none transition-all duration-300 active:scale-[0.98] cursor-pointer"
-            >
-              {/* Expanding Circle Layer originating from the left dot position */}
-              <span
-                aria-hidden="true"
-                className="absolute left-[16px] top-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-white pointer-events-none transition-transform duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/btn:scale-[80] group-hover/btn:duration-[850ms] group-hover/btn:ease-[cubic-bezier(0.35,0.05,0.2,1)] will-change-transform"
-              />
-
-              {/* Content layer */}
-              <div className="relative z-10 flex items-center gap-2 text-white transition-colors duration-400 group-hover/btn:text-[var(--blue)] group-hover/btn:delay-100">
-                <span className="w-2.5 h-2.5 rounded-full opacity-0 shrink-0 pointer-events-none" aria-hidden="true" />
-                <span className="tracking-tight whitespace-nowrap transition-transform duration-500 ease-[cubic-bezier(0.35,0.05,0.2,1)] group-hover/btn:-translate-x-3.5">
-                  {getProjectButtonText(project.buttonText || project.ctaLabel)}
-                </span>
-              </div>
-
-              {/* Bolder Arrow positioned absolutely on the right */}
-              <span
-                aria-hidden="true"
-                className="absolute right-3.5 sm:right-4 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center text-[var(--blue)] transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] opacity-0 -translate-x-2 pointer-events-none group-hover/btn:opacity-100 group-hover/btn:translate-x-0 group-hover/btn:delay-250"
-              >
-                <ArrowRight size={14} strokeWidth={2.8} className="shrink-0" />
-              </span>
-            </span>
-          </div>
-        </div>
-
-        {/* Desktop View Overlay - Shown ONLY on desktop hover, completely hidden on mobile */}
-        <div 
-          className="project-card-overlay hidden min-[900px]:flex absolute inset-0 z-20 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex-col justify-between p-6 sm:p-8 text-white rounded-[20px] cursor-default"
-        >
-          {/* Top Bar with Date Badge */}
-          <div className="flex items-center justify-between w-full -translate-y-2 group-hover:translate-y-0 transition-transform duration-300 ease-out">
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/65 text-xs font-mono font-semibold text-white/95 border border-white/20 shadow-sm">
-              <Calendar size={13} className="text-neutral-400 shrink-0" />
-              <span>{project.month ? `${project.month} ${project.year}` : project.year}</span>
-            </span>
-          </div>
-
-          {/* Content Group: Category, Title, Description & CTA */}
-          <div className="flex flex-col items-start text-left space-y-4 translate-y-3 group-hover:translate-y-0 transition-transform duration-300 ease-out w-full">
-            <div className="flex items-center justify-start gap-2.5 flex-wrap text-left">
-              <h3 className="text-2xl sm:text-[26px] font-sans font-bold tracking-tight text-white leading-none text-left">
-                {project.title}
-              </h3>
-              {isComingSoon ? (
-                <span className="inline-flex items-center justify-center h-[22px] px-2.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#f59e0b] text-white select-none animate-badge-shimmer shadow-none leading-none whitespace-nowrap">
-                  Coming Soon
-                </span>
-              ) : isNew && (
-                <span className="inline-flex items-center justify-center h-[22px] px-2.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#10b981] text-white select-none animate-badge-shimmer shadow-none leading-none">
-                  New
-                </span>
-              )}
-            </div>
-
-            <p className="text-[13px] sm:text-[14px] text-white/95 font-normal leading-relaxed w-full drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)] text-left">
-              {project.description}
-            </p>
-
-            <div className="pt-1 flex justify-start w-auto">
-              <span
-                role="button"
-                tabIndex={0}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleNavigate();
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    handleNavigate();
-                  }
-                }}
-                className="group/btn relative overflow-hidden inline-flex items-center pl-4 pr-5 py-2 sm:pl-4.5 sm:pr-5.5 sm:py-2.5 rounded-full bg-[var(--blue)] hover:bg-[var(--blue-hover)] text-white font-sans text-[12px] sm:text-[13px] font-semibold tracking-wide select-none cursor-pointer shadow-[0_1px_3px_rgba(0,0,0,0.05)] hover:shadow-[0_2px_6px_rgba(0,0,0,0.07)] transition-all duration-300"
-              >
-                <span
-                  aria-hidden="true"
-                  className="absolute left-[16px] top-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-white pointer-events-none transition-transform duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/btn:scale-[70] group-hover/btn:duration-[800ms] group-hover/btn:ease-[cubic-bezier(0.35,0.05,0.2,1)] will-change-transform"
-                />
-                <div className="relative z-10 flex items-center gap-2 text-white transition-colors duration-400 group-hover/btn:text-[var(--blue)] group-hover/btn:delay-100">
-                  <span className="w-2.5 h-2.5 rounded-full opacity-0 shrink-0 pointer-events-none" aria-hidden="true" />
-                  <span className="tracking-tight whitespace-nowrap transition-transform duration-500 ease-[cubic-bezier(0.35,0.05,0.2,1)] group-hover/btn:-translate-x-3.5">
-                    {getProjectButtonText(project.buttonText || project.ctaLabel)}
-                  </span>
-                </div>
-                <span
-                  aria-hidden="true"
-                  className="absolute right-3.5 sm:right-4 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center text-[var(--blue)] transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] opacity-0 -translate-x-2 pointer-events-none group-hover/btn:opacity-100 group-hover/btn:translate-x-0 group-hover/btn:delay-250"
-                >
-                  <ArrowRight size={14} strokeWidth={2.8} className="shrink-0" />
-                </span>
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </ScrollReveal>
-  );
-}
-
-function ComingSoonShowcaseCard({ index }: { index: number }) {
+function ComingSoonShowcaseCard({ index }: { index: number; key?: number }) {
   return (
     <ScrollReveal delay={0.1 * (index + 1)}>
       <div className="w-full min-[900px]:h-[440px] h-auto bg-[#ebebeb] dark:bg-[#18181b] border-none shadow-none rounded-[20px] overflow-hidden flex flex-col min-[900px]:flex-row items-center gap-4 sm:gap-6 min-[900px]:gap-12 lg:gap-16 transition-all duration-300 p-4 sm:p-6 min-[900px]:py-10 min-[900px]:pl-14 min-[900px]:pr-12 lg:pr-16">
@@ -758,21 +425,6 @@ function ComingSoonShowcaseCard({ index }: { index: number }) {
             </div>
           </div>
         </div>
-      </div>
-    </ScrollReveal>
-  );
-}
-
-function ComingSoonGridCard({ idx }: { idx: number }) {
-  return (
-    <ScrollReveal delay={0.1 * (idx + 1)}>
-      <div className="group relative w-full min-[900px]:h-[410px] h-[320px] bg-[#ebebeb] dark:bg-[#18181b] border-none shadow-none rounded-[20px] overflow-hidden flex items-center justify-center p-6 sm:p-8">
-        <ComingSoonFrame
-          title="Project Coming Soon"
-          subtitle="Case study details under preparation"
-          aspectRatio="aspect-full h-full"
-          className="w-full h-full rounded-[16px]"
-        />
       </div>
     </ScrollReveal>
   );
@@ -898,8 +550,8 @@ export default function Home() {
       window.removeEventListener("portfolio_data_update", handleUpdate);
     };
   }, []);
-  const [isMobile, setIsMobile] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [heroImages, setHeroImages] = useState(getHeroImagesSync);
+  useEffect(() => subscribeToHeroImages(setHeroImages), []);
 
   // Detect prefers-reduced-motion
   useEffect(() => {
@@ -908,16 +560,6 @@ export default function Home() {
     const listener = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
     mediaQuery.addEventListener("change", listener);
     return () => mediaQuery.removeEventListener("change", listener);
-  }, []);
-
-  // Detect screen size (isMobile < 900px)
-  useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 900);
-    };
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
   }, []);
 
   // Eagerly preload all database assets once loader dismisses
@@ -1070,9 +712,7 @@ export default function Home() {
     };
   });
 
-  const showcaseTop = mappedProjects.filter((_, idx) => idx === 0);
-  const gridProjects = mappedProjects.filter((_, idx) => idx === 1 || idx === 2);
-  const showcaseBottom = mappedProjects.filter((_, idx) => idx >= 3 && idx < 5);
+  const homeCards = mappedProjects.slice(0, 5);
 
   const testimonials = (testimonialsList || []).map((tc) => ({
     photo: tc.ImgUrl || "",
@@ -1082,14 +722,6 @@ export default function Home() {
     linkedinUrl: tc.linkedInUrl || "",
     quote: tc.quote || ""
   }));
-
-  const backRotateY = isMobile ? 6 : 12;
-  const backRotateX = isMobile ? 2 : 4;
-  const backRotate = isMobile ? -1.5 : -3;
-
-  const frontRotateY = isMobile ? -5 : -10;
-  const frontRotateX = isMobile ? 1.5 : 3;
-  const frontRotate = isMobile ? 1 : 2;
 
   return (
     <div
@@ -1103,9 +735,9 @@ export default function Home() {
 
       {/* 1. Hero Section - Smooth Staggered Intro Animation on Desktop */}
       <section
-        className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center pt-0 !mt-0 lg:!mt-0 lg:-mt-1"
+        className="relative grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center pt-0 !mt-0 lg:!mt-0 lg:-mt-1"
       >
-        <div className="lg:col-span-7 space-y-6 pb-[45px] pt-0 sm:pt-0 md:pt-0 mt-[23px] lg:mt-0 translate-y-0 md:-translate-y-10 lg:-translate-y-10">
+        <div className="relative z-10 lg:col-span-7 space-y-6 pb-[45px] pt-0 sm:pt-0 md:pt-0 mt-[23px] lg:mt-0 translate-y-0 md:-translate-y-10 lg:-translate-y-10">
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1219,81 +851,13 @@ export default function Home() {
           </motion.div>
         </div>
 
-        <motion.div
-          className="hidden lg:flex lg:col-span-5 relative w-full flex-col items-center justify-center lg:translate-x-0 xl:translate-x-0"
-          initial={{ opacity: 0, scale: 0.95, y: 24 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{
-            duration: prefersReducedMotion ? 0 : 0.75,
-            ease: [0.16, 1, 0.3, 1],
-            delay: prefersReducedMotion ? 0 : 0.1,
-          }}
-        >
-          <div
-            ref={containerRef}
-            className="relative w-full max-w-[400px] sm:max-w-[450px] lg:max-w-full aspect-[4/5] flex items-center justify-center mt-[10px]"
-            style={{
-              marginTop: "10px",
-              perspective: "1200px",
-              transition: "transform 0.15s cubic-bezier(0.25, 0.46, 0.45, 0.94)",
-            }}
-          >
-            {/* Display 2 mobile screen images from hero_section feeder */}
-            <>
-              {/* Mobile / Back image 1 */}
-              <div className="absolute left-[8%] top-[32%] -translate-y-1/2 w-[55%] z-10 select-none pointer-events-none">
-                <div
-                  className="w-full h-auto hero-mockup-float-back will-change-transform"
-                  style={{ animation: "hero-mockup-float-back 6s ease-in-out infinite" }}
-                >
-                  <div
-                    style={{
-                      transform: `rotateY(${backRotateY}deg) rotateX(${backRotateX}deg) rotate(${backRotate}deg)`,
-                    }}
-                    className="w-full h-auto will-change-transform"
-                  >
-                    <SkeletonImage
-                      src={hero_section.img_one}
-                      alt="Fitznow Mobile App 1"
-                      containerClassName="relative w-full aspect-[9/19] rounded-[28px] overflow-hidden"
-                      skeletonClassName="rounded-[28px]"
-                      className="w-full h-full object-contain border-none outline-none"
-                      referrerPolicy="no-referrer"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Mobile / Front image 2 */}
-              <div className="absolute right-[8%] top-[38%] -translate-y-1/2 w-[52%] z-20 select-none pointer-events-none">
-                <div
-                  className="w-full h-auto hero-mockup-float-front will-change-transform"
-                  style={{ animation: "hero-mockup-float-front 6.5s ease-in-out infinite" }}
-                >
-                  <div
-                    style={{
-                      transform: `rotateY(${frontRotateY}deg) rotateX(${frontRotateX}deg) rotate(${frontRotate}deg)`,
-                    }}
-                    className="w-full h-auto will-change-transform"
-                  >
-                    <SkeletonImage
-                      src={hero_section.img_two}
-                      alt="Fitznow Mobile App 2"
-                      containerClassName="relative w-full aspect-[9/19] rounded-[28px] overflow-hidden"
-                      skeletonClassName="rounded-[28px]"
-                      className="w-full h-full object-contain border-none outline-none"
-                      referrerPolicy="no-referrer"
-                    />
-                  </div>
-                </div>
-              </div>
-            </>
-          </div>
-        </motion.div>
+        {/* Keeps the hero's height; the carousel itself runs to the edge of the screen behind it */}
+        <div className="hidden lg:block lg:col-span-5 w-full aspect-[4/5] mt-[10px] pointer-events-none" aria-hidden="true" />
+        <HeroCarousel data={heroImages} reducedMotion={prefersReducedMotion} />
       </section>
 
       {/* 2. Impact Metrics Section */}
-      <section className="!-mt-12 sm:!-mt-16 md:!-mt-20 pt-0 pb-0">
+      <section className="relative z-10 !-mt-12 sm:!-mt-16 md:!-mt-20 pt-0 pb-0">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
           <ScrollReveal delay={0.1}>
             <div className="flex flex-col space-y-3">
@@ -1362,55 +926,13 @@ export default function Home() {
           </ScrollReveal>
         </div>
 
-        {/* Slot 1: Top Hero Showcase (Full Width) */}
+        {/* Featured projects: the same card for every project */}
         <div className="space-y-12">
-          {isProjectsLoading ? (
-            <HomeShowcaseSkeleton />
-          ) : showcaseTop.length > 0 ? (
-            showcaseTop.map((project, index) => (
-              <HomeShowcaseProjectCard key={project.id} project={project} index={index} />
-            ))
-          ) : (
-            <ComingSoonShowcaseCard index={0} />
-          )}
-        </div>
-
-        {/* Slot 2 & Slot 3: 2 Equal Columns Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mt-12 mb-12">
-          {isProjectsLoading ? (
-            <>
-              <HomeGridCardSkeleton />
-              <HomeGridCardSkeleton />
-            </>
-          ) : gridProjects.length > 0 ? (
-            gridProjects.map((project, idx) => (
-              <HomeGridProjectCard key={project.id} project={project} idx={idx} />
-            ))
-          ) : (
-            <>
-              <ComingSoonGridCard idx={0} />
-              <ComingSoonGridCard idx={1} />
-            </>
-          )}
-        </div>
-
-        {/* Slot 4 & Slot 5: Lower Showcases positioned below the grid (Full Width) */}
-        <div className="space-y-12">
-          {isProjectsLoading ? (
-            <>
-              <HomeShowcaseSkeleton />
-              <HomeShowcaseSkeleton />
-            </>
-          ) : showcaseBottom.length > 0 ? (
-            showcaseBottom.map((project, index) => (
-              <HomeShowcaseProjectCard key={project.id} project={project} index={index + 1} />
-            ))
-          ) : (
-            <>
-              <ComingSoonShowcaseCard index={1} />
-              <ComingSoonShowcaseCard index={2} />
-            </>
-          )}
+          {isProjectsLoading
+            ? [0, 1, 2].map((n) => <HomeShowcaseSkeleton key={n} />)
+            : homeCards.length > 0
+              ? homeCards.map((project, index) => <HomeShowcaseProjectCard key={project.id} project={project} index={index} />)
+              : [0, 1, 2].map((n) => <ComingSoonShowcaseCard key={n} index={n} />)}
         </div>
 
         {/* Browse All Case Studies Centered CTA styled exactly like the uploaded image */}
